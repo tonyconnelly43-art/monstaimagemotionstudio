@@ -208,14 +208,13 @@ function render(t) {
     const fk = P(t, T.flash, 0.3); if (fk > 0 && fk < 1) { ctx.fillStyle = `rgba(225,29,38,${0.9 * (1 - fk)})`; ctx.fillRect(-40, -40, W + 80, H + 80); }
   } else {
     // ===== END CARD =====
-    const g = ctx.createRadialGradient(W / 2, 800, 50, W / 2, 800, 1300); g.addColorStop(0, '#16294f'); g.addColorStop(1, '#050c1c');
+    const g = ctx.createRadialGradient(W / 2, 650, 50, W / 2, 650, 1300); g.addColorStop(0, '#16294f'); g.addColorStop(1, '#050c1c');
     ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80);
     for (const p of SPARK) { ctx.fillStyle = 'rgba(120,170,255,0.35)'; ctx.beginPath(); ctx.arc(p.x, (p.y - (t - T.end) * p.v + H) % H, p.s, 0, 7); ctx.fill(); }
-    const lk = P(t, T.end, 0.3), lw = 920, lh = lw * 484 / 1600;
-    ctx.save(); ctx.translate(W / 2, 400); const s = lerp(1.5, 1, eOut(lk)); ctx.scale(s, s); ctx.globalAlpha = cl(lk * 4);
-    ctx.shadowColor = 'rgba(225,29,38,0.7)'; ctx.shadowBlur = 30; ctx.drawImage(IMG.logo, -lw / 2, -lh / 2, lw, lh); ctx.restore();
-    const mk2 = P(t, T.end + 0.15, 0.35), m = IMG.mascot, mh = 430, mw = mh * 1156 / 1790;
-    if (mk2 > 0) { ctx.save(); ctx.translate(W / 2, 790 + (1 - eBack(mk2)) * 120); ctx.globalAlpha = cl(mk2 * 3); ctx.drawImage(m, 454, 127, 1156, 1790, -mw / 2, -mh / 2, mw, mh); ctx.restore(); }
+    // new Monsta lock-up: icon + mascot leaning on it + wordmark (assets/monsta-lockup.png)
+    const lk = P(t, T.end, 0.35), L = IMG.lockup, lh = 680, lw = lh * L.width / L.height;
+    ctx.save(); ctx.translate(W / 2, 610 + (1 - eOut(lk)) * 60); const s = lerp(1.4, 1, eBack(lk)); ctx.scale(s, s); ctx.globalAlpha = cl(lk * 4);
+    ctx.shadowColor = 'rgba(225,29,38,0.55)'; ctx.shadowBlur = 40; ctx.drawImage(L, -lw / 2, -lh / 2, lw, lh); ctx.restore();
     slam('DOES YOUR VAN PASS?', W / 2, 1090, T.end + 0.3, t, { size: 100 });
     const bk = P(t, T.end + 1.2, 0.3);
     if (bk > 0) { ctx.save(); ctx.translate(W / 2, 1215); const sc = eBack(bk); ctx.scale(sc, sc); ctx.fillStyle = RED; ctx.shadowColor = RED; ctx.shadowBlur = 30; ctx.beginPath(); ctx.roundRect(-400, -56, 800, 112, 56); ctx.fill(); ctx.shadowBlur = 0; ctx.restore();
@@ -230,7 +229,7 @@ function render(t) {
 }
 
 window.DURATION = DURATION;
-window.ready = Promise.all([load('vanA', 'van-a-larry.webp'), load('vanB', 'van-b-apex.webp'), load('logo', 'monsta-logo.png'), load('mascot', 'mascot.webp'),
+window.ready = Promise.all([load('vanA', 'van-a-larry.webp'), load('vanB', 'van-b-apex.webp'), load('lockup', 'monsta-lockup.png'),
   document.fonts.load('400 100px "Anton"'), document.fonts.load('900 60px "Montserrat"'), document.fonts.load('800 60px "Montserrat"'), document.fonts.load('700 60px "Montserrat"')])
   .then(() => { VA = makeTests(IMG.vanA); VB = makeTests(IMG.vanB); render(0); return true; });
 if (location.hash === '#play') { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })(); }

@@ -11,7 +11,7 @@
 | 10.0s | Red flash cut · Van B (Apex) drives in · "SAME TEST." |
 | 13–16.3s | Same three tests at the same times/strength · NAME. MARK. MESSAGE. with green brackets |
 | 16.3s | "STILL THERE." |
-| 17–20s | End card: Monsta logo + mascot, "Does your van pass?", "Test your wrap free", URL, tagline |
+| 17–20s | End card: new Monsta lock-up (icon + mascot + wordmark, `assets/monsta-lockup.png`), "Does your van pass?", "Test your wrap free", URL, tagline |
 
 **Fair test:** `makeTests()` builds all three effects for both vans with the same constants. Glance strength follows the sign rule of thumb of ~1" letter height per 10 ft: a ~20 ft van seen at ~100 ft is resolved so a 10" letter lands at the edge of legibility. Drive-by is a light 16 px motion blur; dusk is darker, flatter and softer. On Van B the "MESSAGE" bracket marks the snowflake/flame (heat + cool) imagery, not the small tagline, which doesn't survive the test either. Both van images are used unaltered and labeled "Concept".
 
