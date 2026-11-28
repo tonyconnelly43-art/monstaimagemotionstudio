@@ -17,7 +17,7 @@
 // shows: colour (blurred Apex colour fields, a temporary layer) -> mark -> name -> message,
 // each revealing the untouched Apex pixels; from 7.7s the plain Apex image is shown as-is.
 // Key text stays inside y 250..1520.
-const W = 1080, H = 1920, DURATION = 15.0;
+const W = 1080, H = 1920, DURATION = 17.0;   // end card held 5s
 const RED = '#e11d26', GOLD = '#ffc93c';
 const ctx = document.getElementById('c').getContext('2d');
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -42,7 +42,7 @@ const CAPTIONS = [
   [3.0, 4.5, 'Same van, with a real brand.'],
   [4.6, 7.9, 'Color. Mark. Name. Message.'],
   [9.0, 11.6, 'Now they remember you.'],
-  [12.6, 14.85, 'Free 10-minute brand review. Link in bio.'],
+  [12.6, 16.85, 'Free 10-minute brand review. Link in bio.'],
 ];
 
 // ---------- assets ----------
@@ -180,15 +180,13 @@ function render(t) {
     const g = ctx.createRadialGradient(W / 2, 650, 50, W / 2, 650, 1300); g.addColorStop(0, '#16294f'); g.addColorStop(1, '#050c1c');
     ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80);
     for (const p of SPARK) { ctx.fillStyle = 'rgba(120,170,255,0.35)'; ctx.beginPath(); ctx.arc(p.x, (p.y - (t - T.end) * p.v + H) % H, p.s, 0, 7); ctx.fill(); }
-    const lk = P(t, T.end, 0.35), L = IMG.lockup, lh = 640, lw = lh * L.width / L.height;
-    ctx.save(); ctx.translate(W / 2, 610 + (1 - eOut(lk)) * 60); const s = lerp(1.4, 1, eBack(lk)); ctx.scale(s, s); ctx.globalAlpha = cl(lk * 4);
+    const lk = P(t, T.end, 0.35), L = IMG.lockup, lw = 960, lh = lw * L.height / L.width;
+    ctx.save(); ctx.translate(W / 2, 640 + (1 - eOut(lk)) * 60); const s = lerp(1.4, 1, eBack(lk)); ctx.scale(s, s); ctx.globalAlpha = cl(lk * 4);
     ctx.shadowColor = 'rgba(225,29,38,0.55)'; ctx.shadowBlur = 40; ctx.drawImage(L, -lw / 2, -lh / 2, lw, lh); ctx.restore();
-    slam('BRANDING THAT EATS', W / 2, 1010, T.end + 0.25, t, { size: 86 });
-    slam('THE COMPETITION.', W / 2, 1100, T.end + 0.4, t, { size: 86, color: RED, glow: 25 });
-    const bk = P(t, T.end + 0.7, 0.3);
-    if (bk > 0) { ctx.save(); ctx.translate(W / 2, 1230); const sc = eBack(bk); ctx.scale(sc, sc); ctx.fillStyle = GOLD; ctx.shadowColor = GOLD; ctx.shadowBlur = 25; ctx.beginPath(); ctx.roundRect(-430, -58, 860, 116, 58); ctx.fill(); ctx.shadowBlur = 0; ctx.restore();
-      text('FREE 10-MINUTE BRAND REVIEW', W / 2, 1233, { size: 56, color: '#0b1730', alpha: cl(bk * 3) }); }
-    slam('LINK IN BIO', W / 2, 1340, T.end + 1.0, t, { size: 64, ls: 6 });
+    const bk = P(t, T.end + 0.5, 0.3);
+    if (bk > 0) { ctx.save(); ctx.translate(W / 2, 1180); const sc = eBack(bk); ctx.scale(sc, sc); ctx.fillStyle = GOLD; ctx.shadowColor = GOLD; ctx.shadowBlur = 25; ctx.beginPath(); ctx.roundRect(-430, -58, 860, 116, 58); ctx.fill(); ctx.shadowBlur = 0; ctx.restore();
+      text('FREE 10-MINUTE BRAND REVIEW', W / 2, 1183, { size: 56, color: '#0b1730', alpha: cl(bk * 3) }); }
+    slam('LINK IN BIO', W / 2, 1310, T.end + 0.8, t, { size: 64, ls: 6 });
     const ek = P(t, T.end, 0.25); if (ek < 1) { ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - ek)})`; ctx.fillRect(-40, -40, W + 80, H + 80); }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
