@@ -1,0 +1,239 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>2-Second Wrap Test</title>
+<style>
+  @font-face { font-family: "Anton"; src: url("../assets/fonts/Anton.woff2") format("woff2"); }
+  @font-face { font-family: "Montserrat"; src: url("../assets/fonts/Montserrat.woff2") format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; background: #000; overflow: hidden; } canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// "The 2-Second Wrap Test" — 1080x1920, 20s. render(t) draws time t.
+// Both van images are used exactly as supplied. The three test effects are built ONCE by
+// the same function (makeTests) with the same constants, so both vans get identical
+// treatment. Key text stays inside y 250..1520 (app UI safe zone).
+const W = 1080, H = 1920, DURATION = 20.0;
+const RED = '#e11d26', NAVY = '#0b1730', GOLD = '#ffc93c', GREEN = '#3ddc84';
+const ctx = document.getElementById('c').getContext('2d');
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const P = (t, s, d) => cl((t - s) / d);
+const lerp = (a, b, x) => a + (b - a) * x;
+const eOut = x => 1 - Math.pow(1 - x, 3);
+const eIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const eBack = x => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- timeline (VO-timed; see README) ----------
+const T = {
+  twoSlam: 0.75, hookOut: 1.75,
+  aIn: 2.0, aQ1: 2.6, aQ2: 4.0,
+  aFx: [6.0, 7.15, 8.3], aNope: 9.3,
+  flash: 10.0, bIn: 10.15, bSame: 10.6,
+  bFx: [13.0, 14.15, 15.3], bWords: [13.4, 14.4, 15.4], bStill: 16.3,
+  end: 17.0,
+};
+const CAPTIONS = [
+  [0.15, 1.95, 'A driver gives your van two seconds.'],
+  [2.6, 5.6, 'Can you tell who they are? What they do?'],
+  [9.2, 9.95, 'Nope.'],
+  [10.4, 12.6, 'Now the same test on this one.'],
+  [13.3, 16.9, 'The name, the mark, the message. Still there.'],
+  [17.3, 19.7, 'Does your van pass? Test yours free.'],
+];
+
+// ---------- assets ----------
+const IMG = {};
+function load(n, f) { return new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.src = '../assets/' + f; }); }
+const VW = 1000, VH = Math.round(VW * 857 / 2000);      // van display size
+const VX = (W - VW) / 2, VY = 820;                       // parked position (top-left)
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// --- the test effects: identical constants for both vans ---
+// Grounded in the sign-industry rule of thumb of ~1" letter height per 10 ft for quick reading.
+// The van is ~20 ft long (2000 px image ~ 8.3 px per inch). Seen at ~100 ft in a 2-second glance, letters
+// need ~10" to read. GLANCE_W resolves the van so a 10" letter lands at ~6 px (the edge of legibility).
+const GLANCE_W = 145;
+const DRIVEBY_PX = 16;         // drive-by: light horizontal motion blur (the eye partly tracks a passing van)
+const DUSK_FILTER = 'brightness(0.45) contrast(0.7) saturate(0.6) blur(2.5px)';   // low light: darker, flatter, softer acuity
+function makeTests(img) {
+  const base = mk(VW, VH); base.getContext('2d').drawImage(img, 0, 0, VW, VH);
+  const small = mk(GLANCE_W, Math.round(GLANCE_W * VH / VW)); const sg = small.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(base, 0, 0, small.width, small.height);
+  const glance = mk(VW, VH); const gg = glance.getContext('2d'); gg.imageSmoothingQuality = 'high'; gg.drawImage(small, 0, 0, VW, VH);
+  const drive = mk(VW + DRIVEBY_PX * 2, VH); const dg = drive.getContext('2d'); const n = 25;
+  for (let i = 0; i < n; i++) { dg.globalAlpha = 1 / (i + 1); dg.drawImage(base, DRIVEBY_PX + (i / (n - 1) - 0.5) * DRIVEBY_PX * 2, 0); }   // running average = box blur
+  const dusk = mk(VW, VH); const kg = dusk.getContext('2d'); kg.filter = DUSK_FILTER; kg.drawImage(base, 0, 0); kg.filter = 'none';
+  kg.globalCompositeOperation = 'source-atop'; kg.fillStyle = 'rgba(30,50,110,0.35)'; kg.fillRect(0, 0, VW, VH);
+  return { base, glance, drive, dusk };
+}
+let VA, VB;
+
+// ---------- drawing helpers ----------
+function text(s, x, y, o = {}) {
+  const { size = 120, font = 'Anton', weight = 400, color = '#fff', align = 'center', alpha = 1, ls = 0, scale = 1, stroke = 0, glow = 0, glowColor = RED } = o;
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.font = `${weight} ${size}px "${font}"`; ctx.letterSpacing = ls + 'px'; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  const dx = align === 'center' ? ls / 2 : 0;
+  if (stroke) { ctx.lineJoin = 'round'; ctx.lineWidth = stroke; ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.strokeText(s, dx, 0); }
+  if (glow) { ctx.shadowColor = glowColor; ctx.shadowBlur = glow; }
+  ctx.fillStyle = color; ctx.fillText(s, dx, 0); ctx.restore();
+}
+function slam(s, x, y, t0, t, o = {}) {                  // snappy pop-in
+  const k = P(t, t0, 0.22); if (k <= 0) return;
+  text(s, x, y, { ...o, scale: (o.scale || 1) * lerp(1.6, 1, eOut(k)), alpha: (o.alpha ?? 1) * cl(k * 4) });
+}
+function chip(label, x, y, k, color = GOLD) {
+  if (k <= 0) return;
+  ctx.save(); ctx.globalAlpha = cl(k * 3); ctx.font = '800 40px "Montserrat"'; ctx.letterSpacing = '3px';
+  const w = ctx.measureText(label).width + 70, s = eBack(k);
+  ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(-w / 2, -38, w, 76, 38); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, 1.5, 2); ctx.restore(); ctx.letterSpacing = '0px';
+}
+function background(dusk = 0) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0b1730'); g.addColorStop(0.62, '#13244a'); g.addColorStop(0.63, '#1b2b4e'); g.addColorStop(1, '#070f22');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // road
+  ctx.fillStyle = '#10182c'; ctx.fillRect(0, VY + VH - 30, W, 150);
+  ctx.fillStyle = 'rgba(255,201,60,0.5)'; for (let x = -40; x < W; x += 140) ctx.fillRect(x, VY + VH + 70, 80, 8);
+  if (dusk > 0) { ctx.fillStyle = `rgba(5,8,25,${0.5 * dusk})`; ctx.fillRect(0, 0, W, H); }
+}
+function drawVan(v, state, x, motion, concept = true) {
+  // state: { glance, drive, dusk } weights 0..1 (one at a time with short crossfades)
+  const y = VY;
+  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(x + VW / 2, y + VH - 12, VW * 0.48, 22, 0, 0, 7); ctx.fill(); ctx.restore();
+  if (motion > 0.02) {                                    // streak while driving in
+    for (let i = 4; i >= 1; i--) { ctx.save(); ctx.globalAlpha = 0.15 * motion; ctx.drawImage(v.base, x - i * 40 * motion, y); ctx.restore(); }
+  }
+  const base = 1 - Math.max(state.glance, state.drive, state.dusk);
+  if (base > 0) { ctx.save(); ctx.globalAlpha = base; ctx.drawImage(v.base, x, y); ctx.restore(); }
+  if (state.glance > 0) { ctx.save(); ctx.globalAlpha = state.glance; ctx.drawImage(v.glance, x, y); ctx.restore(); }
+  if (state.drive > 0) { ctx.save(); ctx.globalAlpha = state.drive; ctx.drawImage(v.drive, x - DRIVEBY_PX, y); ctx.restore(); }
+  if (state.dusk > 0) { ctx.save(); ctx.globalAlpha = state.dusk; ctx.drawImage(v.dusk, x, y); ctx.restore(); }
+  if (concept) {                                          // "Concept" label in the corner
+    ctx.save(); ctx.font = '800 22px "Montserrat"'; ctx.letterSpacing = '3px'; ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath(); ctx.roundRect(x + 10, y - 44, 150, 36, 18); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('CONCEPT', x + 86, y - 25); ctx.restore(); ctx.letterSpacing = '0px';
+  }
+}
+function fxState(t, starts) {
+  const s = { glance: 0, drive: 0, dusk: 0 }, keys = ['glance', 'drive', 'dusk'], X = 0.18;
+  starts.forEach((st, i) => { const end = i < 2 ? starts[i + 1] : Infinity; s[keys[i]] = cl(Math.min((t - st) / X, (end - t) / X + 1)); });
+  return s;
+}
+function driveIn(t, t0) { const k = P(t, t0, 1.1); return { x: lerp(-VW - 120, VX, eOut(k)) + Math.sin(P(t, t0 + 1.0, 0.4) * Math.PI) * -8, motion: (1 - k) * (k > 0 ? 1 : 0) }; }
+function captions(t) {
+  const c = CAPTIONS.find(([a, b]) => t >= a && t < b); if (!c) return;
+  const k = P(t, c[0], 0.15), y = 1455;
+  ctx.save(); ctx.globalAlpha = cl(k * 3); ctx.font = '700 38px "Montserrat"';
+  const w = Math.min(1000, ctx.measureText(c[2]).width + 60);
+  ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, y - 36, w, 72, 14); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c[2], W / 2, y + 2); ctx.restore();
+}
+function bracket(x0, y0, x1, y1, k, label, below = false) {             // highlight box around a van feature (van-image px)
+  if (k <= 0) return;
+  const s = VW / 2000, X0 = VX + x0 * s, Y0 = VY + y0 * s, X1 = VX + x1 * s, Y1 = VY + y1 * s, L = 26;
+  ctx.save(); ctx.globalAlpha = cl(k * 3); ctx.strokeStyle = GREEN; ctx.lineWidth = 6; ctx.shadowColor = GREEN; ctx.shadowBlur = 14;
+  const g = (1 - eOut(k)) * 20;
+  for (const [x, y, dx, dy] of [[X0 - g, Y0 - g, 1, 1], [X1 + g, Y0 - g, -1, 1], [X0 - g, Y1 + g, 1, -1], [X1 + g, Y1 + g, -1, -1]]) { ctx.beginPath(); ctx.moveTo(x, y + dy * L); ctx.lineTo(x, y); ctx.lineTo(x + dx * L, y); ctx.stroke(); }
+  ctx.shadowBlur = 0; ctx.font = '800 26px "Montserrat"'; ctx.letterSpacing = '2px'; ctx.fillStyle = GREEN; ctx.textAlign = 'left';
+  if (below) { ctx.textBaseline = 'top'; ctx.fillText(label + ' ✓', X0, Y1 + 10); } else { ctx.textBaseline = 'bottom'; ctx.fillText(label + ' ✓', X0, Y0 - 10); }
+  ctx.restore(); ctx.letterSpacing = '0px';
+}
+
+// ---------- render ----------
+const SPARK = (() => { const r = rng(2); return Array.from({ length: 50 }, () => ({ x: r() * W, y: r() * H, s: 1 + r() * 3, v: 20 + r() * 50 })); })();
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.letterSpacing = '0px';
+  // camera shake on the "2" hit, the Nope buzz and the red flash cut
+  let sx = 0, sy = 0;
+  for (const [ti, a] of [[T.twoSlam, 26], [0.05, 12], [T.aNope, 10], [T.flash, 14], [T.end, 10]]) { const d = t - ti; if (d > 0 && d < 0.45) { const m = a * Math.exp(-d * 10); sx += m * Math.sin(d * 90); sy += m * Math.cos(d * 75); } }
+  ctx.translate(sx, sy);
+
+  if (t < T.aIn) {
+    // ===== HOOK =====
+    ctx.fillStyle = '#000'; ctx.fillRect(-40, -40, W + 80, H + 80);
+    const out = eOut(P(t, T.hookOut, 0.25)), sc = 1 + out * 0.5;
+    ctx.save(); ctx.translate(W / 2, 900); ctx.scale(sc, sc); ctx.translate(-W / 2, -900); ctx.globalAlpha = 1 - out;
+    slam('A DRIVER', W / 2, 420, 0.02, t, { size: 150, ls: 4 });
+    slam('GIVES YOUR VAN', W / 2, 580, 0.25, t, { size: 120, ls: 3 });
+    // giant "2" with a draining 2-second ring
+    const k2 = P(t, T.twoSlam, 0.2);
+    if (k2 > 0) {
+      const ring = 1 - P(t, T.twoSlam, 2.0);
+      ctx.save(); ctx.translate(W / 2, 930); ctx.scale(lerp(2.2, 1, eOut(k2)), lerp(2.2, 1, eOut(k2))); ctx.globalAlpha *= cl(k2 * 4);
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(0, 0, 230, 0, 7); ctx.stroke();
+      ctx.strokeStyle = RED; ctx.shadowColor = RED; ctx.shadowBlur = 30; ctx.beginPath(); ctx.arc(0, 0, 230, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring); ctx.stroke(); ctx.shadowBlur = 0;
+      text('2', 0, 14, { size: 400, color: '#fff', glow: 40 });
+      ctx.restore();
+    }
+    slam('SECONDS.', W / 2, 1270, 0.95, t, { size: 150, ls: 6, color: RED, glow: 30 });
+    ctx.restore();
+    const fl = 1 - P(t, T.twoSlam, 0.2); if (fl > 0 && t > T.twoSlam) { ctx.fillStyle = `rgba(225,29,38,${0.45 * fl})`; ctx.fillRect(-40, -40, W + 80, H + 80); }
+  } else if (t < T.end) {
+    const isA = t < T.flash, v = isA ? VA : VB, fx = isA ? T.aFx : T.bFx;
+    const st = fxState(t, fx), duskBg = st.dusk;
+    background(duskBg);
+    const di = driveIn(t, isA ? T.aIn : T.bIn);
+    drawVan(v, st, di.x, di.motion);
+    // effect label chips (same for both vans)
+    const labels = ['2-SEC GLANCE', 'DRIVE-BY', 'DUSK'];
+    fx.forEach((s, i) => { const end = i < 2 ? fx[i + 1] : (isA ? T.aNope : T.bStill); if (t >= s && t < end + (i === 2 ? 0.6 : 0)) chip(`${i + 1}/3 · ${labels[i]}`, W / 2, 1330, P(t, s, 0.25)); });
+    if (isA) {
+      // "Can you tell who they are? What they do?"
+      const q = P(t, T.aQ1, 0.2), q2 = t >= T.aQ2;
+      text('CAN YOU TELL…', W / 2, 360, { size: 64, font: 'Montserrat', weight: 900, ls: 4, color: GOLD, alpha: cl(q * 4) * (1 - P(t, T.aNope - 0.2, 0.2)) });
+      if (!q2) slam('WHO THEY ARE?', W / 2, 520, T.aQ1 + 0.1, t, { size: 140, alpha: 1 - P(t, T.aQ2 - 0.1, 0.1) });
+      else if (t < T.aNope) slam('WHAT THEY DO?', W / 2, 520, T.aQ2, t, { size: 140, alpha: 1 - P(t, T.aNope - 0.2, 0.2) });
+      if (t >= T.aNope) {
+        slam('NOPE.', W / 2, 520, T.aNope, t, { size: 260, color: RED, glow: 40, stroke: 0 });
+        const k = P(t, T.aNope + 0.05, 0.25); if (k > 0) { ctx.save(); ctx.globalAlpha = cl(k * 3) * 0.9; ctx.strokeStyle = RED; ctx.lineWidth = 16; ctx.lineCap = 'round'; const c = [W / 2, VY + VH / 2], r = 120 * eOut(k);
+          ctx.beginPath(); ctx.moveTo(c[0] - r, c[1] - r); ctx.lineTo(c[0] + r, c[1] + r); ctx.moveTo(c[0] + r, c[1] - r); ctx.lineTo(c[0] - r, c[1] + r); ctx.stroke(); ctx.restore(); }
+      }
+    } else {
+      if (t < T.bFx[0]) slam('SAME TEST.', W / 2, 520, T.bSame, t, { size: 170, alpha: 1 - P(t, T.bFx[0] - 0.15, 0.15) });
+      const words = ['NAME.', 'MARK.', 'MESSAGE.'];
+      if (t >= T.bFx[0] && t < T.bStill) words.forEach((w, i) => slam(w, W / 2, 330 + i * 115, T.bWords[i], t, { size: 120, color: i === 2 ? GOLD : '#fff' }));
+      // highlight the three things that survive (van-image px)
+      if (t >= T.bWords[0]) bracket(135, 135, 890, 425, P(t, T.bWords[0], 0.3), 'NAME', true);
+      if (t >= T.bWords[1]) bracket(830, 60, 1560, 745, P(t, T.bWords[1], 0.3), 'MARK');
+      if (t >= T.bWords[2]) bracket(900, 330, 1480, 640, P(t, T.bWords[2], 0.3), 'MESSAGE: HEAT + COOL', true);   // the ice/flame imagery, not the small tagline (which blurs out)
+      if (t >= T.bStill) { slam('STILL', W / 2, 400, T.bStill, t, { size: 170, color: GREEN, glow: 30, glowColor: GREEN }); slam('THERE.', W / 2, 560, T.bStill + 0.12, t, { size: 170, color: GREEN, glow: 30, glowColor: GREEN }); }
+    }
+    // red flash cut
+    const fk = P(t, T.flash, 0.3); if (fk > 0 && fk < 1) { ctx.fillStyle = `rgba(225,29,38,${0.9 * (1 - fk)})`; ctx.fillRect(-40, -40, W + 80, H + 80); }
+  } else {
+    // ===== END CARD =====
+    const g = ctx.createRadialGradient(W / 2, 800, 50, W / 2, 800, 1300); g.addColorStop(0, '#16294f'); g.addColorStop(1, '#050c1c');
+    ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80);
+    for (const p of SPARK) { ctx.fillStyle = 'rgba(120,170,255,0.35)'; ctx.beginPath(); ctx.arc(p.x, (p.y - (t - T.end) * p.v + H) % H, p.s, 0, 7); ctx.fill(); }
+    const lk = P(t, T.end, 0.3), lw = 920, lh = lw * 484 / 1600;
+    ctx.save(); ctx.translate(W / 2, 400); const s = lerp(1.5, 1, eOut(lk)); ctx.scale(s, s); ctx.globalAlpha = cl(lk * 4);
+    ctx.shadowColor = 'rgba(225,29,38,0.7)'; ctx.shadowBlur = 30; ctx.drawImage(IMG.logo, -lw / 2, -lh / 2, lw, lh); ctx.restore();
+    const mk2 = P(t, T.end + 0.15, 0.35), m = IMG.mascot, mh = 430, mw = mh * 1156 / 1790;
+    if (mk2 > 0) { ctx.save(); ctx.translate(W / 2, 790 + (1 - eBack(mk2)) * 120); ctx.globalAlpha = cl(mk2 * 3); ctx.drawImage(m, 454, 127, 1156, 1790, -mw / 2, -mh / 2, mw, mh); ctx.restore(); }
+    slam('DOES YOUR VAN PASS?', W / 2, 1090, T.end + 0.3, t, { size: 100 });
+    const bk = P(t, T.end + 1.2, 0.3);
+    if (bk > 0) { ctx.save(); ctx.translate(W / 2, 1215); const sc = eBack(bk); ctx.scale(sc, sc); ctx.fillStyle = RED; ctx.shadowColor = RED; ctx.shadowBlur = 30; ctx.beginPath(); ctx.roundRect(-400, -56, 800, 112, 56); ctx.fill(); ctx.shadowBlur = 0; ctx.restore();
+      text('TEST YOUR WRAP FREE', W / 2, 1218, { size: 66, alpha: cl(bk * 3) }); }
+    text('monstamediaanddesign.com/wrap-tester', W / 2, 1318, { size: 40, font: 'Montserrat', weight: 800, color: GOLD, alpha: P(t, T.end + 1.4, 0.3) });
+    text('BRANDING THAT EATS THE COMPETITION.', W / 2, 1378, { size: 26, font: 'Montserrat', weight: 700, ls: 3, color: '#c9d3ea', alpha: P(t, T.end + 1.8, 0.4) });
+    const ek = P(t, T.end, 0.25); if (ek < 1) { ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - ek)})`; ctx.fillRect(-40, -40, W + 80, H + 80); }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  captions(t);
+  const fo = P(t, DURATION - 0.35, 0.35); if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+}
+
+window.DURATION = DURATION;
+window.ready = Promise.all([load('vanA', 'van-a-larry.webp'), load('vanB', 'van-b-apex.webp'), load('logo', 'monsta-logo.png'), load('mascot', 'mascot.webp'),
+  document.fonts.load('400 100px "Anton"'), document.fonts.load('900 60px "Montserrat"'), document.fonts.load('800 60px "Montserrat"'), document.fonts.load('700 60px "Montserrat"')])
+  .then(() => { VA = makeTests(IMG.vanA); VB = makeTests(IMG.vanB); render(0); return true; });
+if (location.hash === '#play') { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })(); }
+</script>
+</body>
+</html>
