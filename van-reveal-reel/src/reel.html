@@ -1,0 +1,210 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Blank Van to Branded Van</title>
+<style>
+  @font-face { font-family: "Anton"; src: url("../assets/fonts/Anton.woff2") format("woff2"); }
+  @font-face { font-family: "Montserrat"; src: url("../assets/fonts/Montserrat.woff2") format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; background: #000; overflow: hidden; } canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// "Blank van to branded van" — 1080x1920, 15s. render(t) draws time t.
+// Blank and Apex images share one template, so they line up pixel for pixel. The build
+// shows: colour (blurred Apex colour fields, a temporary layer) -> mark -> name -> message,
+// each revealing the untouched Apex pixels; from 7.7s the plain Apex image is shown as-is.
+// Key text stays inside y 250..1520.
+const W = 1080, H = 1920, DURATION = 15.0;
+const RED = '#e11d26', GOLD = '#ffc93c';
+const ctx = document.getElementById('c').getContext('2d');
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const P = (t, s, d) => cl((t - s) / d);
+const lerp = (a, b, x) => a + (b - a) * x;
+const eOut = x => 1 - Math.pow(1 - x, 3);
+const eIn = x => x * x * x;
+const eIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const eBack = x => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- timeline (VO-timed) ----------
+const T = { same: 3.0, real: 3.7, color: 4.6, mark: 5.75, name: 6.45, message: 7.15, full: 7.7, flash: 8.0, remember: 9.0, drive: 10.2, end: 12.0 };
+const PIECES = [            // [start, label, rect in van-image px (2000x857)]
+  [T.color, 'COLOR', null],
+  [T.mark, 'MARK', [830, 40, 1580, 760]],
+  [T.name, 'NAME', [120, 125, 900, 440]],
+  [T.message, 'MESSAGE', [235, 70, 845, 135]],
+];
+const CAPTIONS = [
+  [0.15, 2.8, 'This van is invisible.'],
+  [3.0, 4.5, 'Same van, with a real brand.'],
+  [4.6, 7.9, 'Color. Mark. Name. Message.'],
+  [9.0, 11.6, 'Now they remember you.'],
+  [12.6, 14.85, 'Free 10-minute brand review. Link in bio.'],
+];
+
+// ---------- assets ----------
+const IMG = {};
+function load(n, f) { return new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.src = '../assets/' + f; }); }
+const VW = 1000, VH = Math.round(VW * 857 / 2000), VX = (W - VW) / 2, VY = 830;
+const S = VW / 2000;
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+const LAYER = mk(2000, 857), LG = LAYER.getContext('2d');
+
+// ---------- helpers ----------
+function text(s, x, y, o = {}) {
+  const { size = 120, font = 'Anton', weight = 400, color = '#fff', align = 'center', alpha = 1, ls = 0, scale = 1, glow = 0, glowColor = RED } = o;
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.font = `${weight} ${size}px "${font}"`; ctx.letterSpacing = ls + 'px'; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (glow) { ctx.shadowColor = glowColor; ctx.shadowBlur = glow; }
+  ctx.fillStyle = color; ctx.fillText(s, align === 'center' ? ls / 2 : 0, 0); ctx.restore();
+}
+function slam(s, x, y, t0, t, o = {}) { const k = P(t, t0, 0.22); if (k <= 0) return; text(s, x, y, { ...o, scale: lerp(1.6, 1, eOut(k)), alpha: (o.alpha ?? 1) * cl(k * 4) }); }
+function chip(label, x, y, k, color = GOLD) {
+  if (k <= 0) return;
+  ctx.save(); ctx.globalAlpha = cl(k * 3); ctx.font = '800 30px "Montserrat"'; ctx.letterSpacing = '3px';
+  const w = ctx.measureText(label).width + 64, s = eBack(cl(k));
+  ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(-w / 2, -30, w, 60, 30); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label + ' ✓', 2, 2); ctx.restore(); ctx.letterSpacing = '0px';
+}
+function background(t, life) {   // life 0 = grey/flat, 1 = rich navy with a warm glow
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `rgb(${lerp(26, 11, life)},${lerp(28, 23, life)},${lerp(32, 48, life)})`);
+  g.addColorStop(0.6, `rgb(${lerp(38, 19, life)},${lerp(40, 36, life)},${lerp(44, 74, life)})`);
+  g.addColorStop(1, `rgb(${lerp(16, 7, life)},${lerp(17, 15, life)},${lerp(20, 34, life)})`);
+  ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80);
+  if (life > 0) { const r = ctx.createRadialGradient(W / 2, VY + VH / 2, 50, W / 2, VY + VH / 2, 800); r.addColorStop(0, `rgba(244,123,32,${0.22 * life})`); r.addColorStop(1, 'rgba(244,123,32,0)'); ctx.fillStyle = r; ctx.fillRect(-40, -40, W + 80, H + 80); }
+  ctx.fillStyle = `rgba(0,0,0,0.35)`; ctx.fillRect(-40, VY + VH - 28, W + 80, 160);
+}
+
+// Paints the van (in van-image px) onto LAYER for time t, returns nothing.
+function buildVan(t) {
+  LG.setTransform(1, 0, 0, 1, 0, 0); LG.globalAlpha = 1; LG.globalCompositeOperation = 'source-over'; LG.filter = 'none';
+  LG.clearRect(0, 0, 2000, 857);
+  if (t >= T.full) {               // the finished Apex van, exactly as supplied
+    LG.drawImage(IMG.blank, 0, 0); LG.globalAlpha = cl((t - T.full) / 0.3); LG.drawImage(IMG.apex, 0, 0); LG.globalAlpha = 1;
+    if (t - T.full < 0.3) { /* below the crossfade sits the built state */ }
+    else return;
+  }
+  LG.drawImage(IMG.blank, 0, 0);
+  // colour: diagonal paint sweep, left to right
+  const ck = P(t, T.color - 0.05, 0.75);
+  if (ck > 0) {
+    const sx = lerp(-500, 2500, eOut(ck));
+    LG.save(); LG.beginPath(); LG.moveTo(-600, 0); LG.lineTo(sx + 250, 0); LG.lineTo(sx - 250, 857); LG.lineTo(-600, 857); LG.closePath(); LG.clip();
+    LG.drawImage(IMG.color, 0, 0); LG.restore();
+  }
+  // mark, name, message: each wipes in the untouched Apex pixels inside its area (and the wrap mask)
+  for (const [st, , r] of PIECES.slice(1)) {
+    const k = P(t, st - 0.05, 0.35); if (k <= 0 || !r) continue;
+    const [x0, y0, x1, y1] = r, wx = lerp(x0, x1, eOut(k));
+    LG.save(); LG.beginPath(); LG.rect(x0, y0, wx - x0, y1 - y0); LG.clip(); LG.drawImage(IMG.apexWrap, 0, 0); LG.restore();
+  }
+  if (t >= T.full) { LG.globalAlpha = cl((t - T.full) / 0.3); LG.drawImage(IMG.apex, 0, 0); LG.globalAlpha = 1; }
+}
+function drawVan(t, x, motion, grey) {
+  buildVan(t);
+  const y = VY;
+  ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.ellipse(x + VW / 2, y + VH - 12, VW * 0.47, 22, 0, 0, 7); ctx.fill(); ctx.restore();
+  if (motion > 0.02) for (let i = 4; i >= 1; i--) { ctx.save(); ctx.globalAlpha = 0.14 * motion; ctx.drawImage(LAYER, x - i * 50 * motion, y, VW, VH); ctx.restore(); }
+  ctx.save(); if (grey > 0) ctx.filter = `saturate(${1 - grey}) brightness(${1 - 0.18 * grey})`; ctx.drawImage(LAYER, x, y, VW, VH); ctx.restore();
+  // brush glow on the paint sweep edge
+  const ck = P(t, T.color - 0.05, 0.75);
+  if (ck > 0 && ck < 1) {
+    const sx = x + lerp(-500, 2500, eOut(ck)) * S;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(sx - 60, 0, sx + 60, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,230,190,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath(); ctx.rect(x, y, VW, VH); ctx.clip(); ctx.translate(sx, y + VH / 2); ctx.rotate(0.55); ctx.fillStyle = g; ctx.fillRect(-60 - sx + sx, -VH, 120, VH * 2); ctx.restore();
+  }
+  // flash on each piece landing
+  for (const [st, , r] of PIECES.slice(1)) {
+    const k = P(t, st + 0.25, 0.3); if (k <= 0 || k >= 1 || !r) continue;
+    const [x0, y0, x1, y1] = r; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,255,255,${0.35 * (1 - k)})`;
+    ctx.fillRect(x + x0 * S, y + y0 * S, (x1 - x0) * S, (y1 - y0) * S); ctx.restore();
+  }
+}
+function captions(t) {
+  const c = CAPTIONS.find(([a, b]) => t >= a && t < b); if (!c) return;
+  const k = P(t, c[0], 0.15), y = 1455;
+  ctx.save(); ctx.globalAlpha = cl(k * 3); ctx.font = '700 38px "Montserrat"';
+  const w = Math.min(1000, ctx.measureText(c[2]).width + 60);
+  ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, y - 36, w, 72, 14); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(c[2], W / 2, y + 2); ctx.restore();
+}
+function conceptTag() {
+  ctx.save(); ctx.font = '800 22px "Montserrat"'; ctx.letterSpacing = '3px'; ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath(); ctx.roundRect(40, 262, 150, 38, 19); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('CONCEPT', 116, 282); ctx.restore(); ctx.letterSpacing = '0px';
+}
+
+const SPARK = (() => { const r = rng(2); return Array.from({ length: 50 }, () => ({ x: r() * W, y: r() * H, s: 1 + r() * 3, v: 20 + r() * 50 })); })();
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.letterSpacing = '0px'; ctx.globalCompositeOperation = 'source-over';
+  let sx = 0, sy = 0;
+  for (const [ti, a] of [[0.05, 10], [T.color + 0.3, 12], [T.mark + 0.25, 14], [T.name + 0.25, 14], [T.message + 0.25, 12], [T.flash, 16], [T.end, 8]]) { const d = t - ti; if (d > 0 && d < 0.45) { const m = a * Math.exp(-d * 10); sx += m * Math.sin(d * 90); sy += m * Math.cos(d * 75); } }
+  ctx.translate(sx, sy);
+  if (t < T.end) {
+    const life = eOut(P(t, T.color, 1.6));
+    background(t, life);
+    // camera: slow push-in on the invisible van, settle during the build
+    const z = t < T.same ? 1 + 0.06 * eIO(P(t, 0, 3)) : lerp(1.06, 1.0, eOut(P(t, T.same, 0.6)));
+    ctx.save(); ctx.translate(W / 2, VY + VH / 2); ctx.scale(z, z); ctx.translate(-W / 2, -(VY + VH / 2));
+    const dk = P(t, T.drive, 1.3), x = VX + eIn(dk) * (W + 200);
+    drawVan(t, x, dk > 0 ? cl(dk * 3) : 0, t < T.color ? 1 - life : 0);
+    ctx.restore();
+    // labels
+    if (t < T.same) {
+      slam('THIS VAN', W / 2, 430, 0.05, t, { size: 180, ls: 3, alpha: 1 - P(t, T.same - 0.2, 0.2) });
+      slam('IS INVISIBLE.', W / 2, 610, 0.35, t, { size: 150, ls: 2, color: RED, glow: 30, alpha: 1 - P(t, T.same - 0.2, 0.2) });
+    } else if (t < T.color + 0.1) {
+      slam('SAME VAN.', W / 2, 430, T.same, t, { size: 160 });
+      slam('REAL BRAND.', W / 2, 600, T.real, t, { size: 160, color: GOLD, glow: 20, glowColor: GOLD });
+    } else if (t < T.flash) {
+      // checklist row of small labels + the current piece as a big word
+      const xs = [165, 395, 645, 900];
+      PIECES.forEach(([st, label], i) => { if (t >= st) chip(label, xs[i], 360, P(t, st + 0.2, 0.25)); });
+      const cur = PIECES.filter(p => t >= p[0]).pop();
+      if (cur) { const nxt = PIECES[PIECES.indexOf(cur) + 1], end = nxt ? nxt[0] : T.flash;
+        slam(cur[1] + '.', W / 2, 590, cur[0], t, { size: 210, color: cur[1] === 'MESSAGE' ? GOLD : '#fff', alpha: 1 - P(t, end - 0.08, 0.08) }); }
+    } else {
+      slam('SAME VAN.', W / 2, 430, T.flash + 0.15, t, { size: 160, alpha: 1 - P(t, T.end - 0.3, 0.3) });
+      slam('NOW THEY', W / 2, 590, T.remember, t, { size: 140, color: GOLD, alpha: 1 - P(t, T.end - 0.3, 0.3) });
+      slam('REMEMBER YOU.', W / 2, 730, T.remember + 0.25, t, { size: 140, color: GOLD, glow: 25, glowColor: GOLD, alpha: 1 - P(t, T.end - 0.3, 0.3) });
+    }
+    const fk = P(t, T.flash, 0.3); if (fk > 0 && fk < 1) { ctx.fillStyle = `rgba(225,29,38,${0.85 * (1 - fk)})`; ctx.fillRect(-40, -40, W + 80, H + 80); }
+  } else {
+    // END CARD
+    const g = ctx.createRadialGradient(W / 2, 650, 50, W / 2, 650, 1300); g.addColorStop(0, '#16294f'); g.addColorStop(1, '#050c1c');
+    ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80);
+    for (const p of SPARK) { ctx.fillStyle = 'rgba(120,170,255,0.35)'; ctx.beginPath(); ctx.arc(p.x, (p.y - (t - T.end) * p.v + H) % H, p.s, 0, 7); ctx.fill(); }
+    const lk = P(t, T.end, 0.35), L = IMG.lockup, lh = 640, lw = lh * L.width / L.height;
+    ctx.save(); ctx.translate(W / 2, 610 + (1 - eOut(lk)) * 60); const s = lerp(1.4, 1, eBack(lk)); ctx.scale(s, s); ctx.globalAlpha = cl(lk * 4);
+    ctx.shadowColor = 'rgba(225,29,38,0.55)'; ctx.shadowBlur = 40; ctx.drawImage(L, -lw / 2, -lh / 2, lw, lh); ctx.restore();
+    slam('BRANDING THAT EATS', W / 2, 1010, T.end + 0.25, t, { size: 86 });
+    slam('THE COMPETITION.', W / 2, 1100, T.end + 0.4, t, { size: 86, color: RED, glow: 25 });
+    const bk = P(t, T.end + 0.7, 0.3);
+    if (bk > 0) { ctx.save(); ctx.translate(W / 2, 1230); const sc = eBack(bk); ctx.scale(sc, sc); ctx.fillStyle = GOLD; ctx.shadowColor = GOLD; ctx.shadowBlur = 25; ctx.beginPath(); ctx.roundRect(-430, -58, 860, 116, 58); ctx.fill(); ctx.shadowBlur = 0; ctx.restore();
+      text('FREE 10-MINUTE BRAND REVIEW', W / 2, 1233, { size: 56, color: '#0b1730', alpha: cl(bk * 3) }); }
+    slam('LINK IN BIO', W / 2, 1340, T.end + 1.0, t, { size: 64, ls: 6 });
+    const ek = P(t, T.end, 0.25); if (ek < 1) { ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - ek)})`; ctx.fillRect(-40, -40, W + 80, H + 80); }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (t < T.end) conceptTag();
+  captions(t);
+  const fo = P(t, DURATION - 0.3, 0.3); if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+}
+
+window.DURATION = DURATION;
+window.ready = Promise.all([load('blank', 'van-blank.webp'), load('apex', 'van-b-apex.webp'), load('color', 'color.png'), load('mask', 'wrap-mask.png'), load('lockup', 'monsta-lockup.png'),
+  document.fonts.load('400 100px "Anton"'), document.fonts.load('800 60px "Montserrat"'), document.fonts.load('700 60px "Montserrat"')]).then(() => {
+  // Apex pixels limited to the painted area (so piece wipes never touch wheels/windows)
+  const c = mk(2000, 857), g = c.getContext('2d'); g.drawImage(IMG.mask, 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(IMG.apex, 0, 0); IMG.apexWrap = c;
+  render(0); return true;
+});
+if (location.hash === '#play') { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })(); }
+</script>
+</body>
+</html>
