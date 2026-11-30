@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Music bed + the 5 VO clips placed on their cues. Clip 3 is split into its four words,
 # each landing on its build hit (Color 4.6, Mark 5.75, Name 6.45, Message 7.15).
+# Line 5: the word "bio" (1.78s+ in the clip) is turned down ~4.7 dB, it was read louder than the rest.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 V=assets/vo
@@ -16,7 +17,7 @@ ffmpeg -y -loglevel error -i build/video_only.mp4 -i assets/punchier-808-bass.mp
 [6:a]atrim=1.29:1.76,asetpts=PTS-STARTPTS,$(vo),afade=t=out:st=0.42:d=0.05,adelay=6410|6410,apad[w3];
 [7:a]atrim=1.89:2.52,asetpts=PTS-STARTPTS,$(vo),adelay=7110|7110,apad[w4];
 [8:a]$(vo),adelay=9000|9000,apad[a4];
-[9:a]$(vo),adelay=12600|12600,apad[a5];
+[9:a]volume='if(lt(t,1.78),1,if(lt(t,1.84),1-0.42*(t-1.78)/0.06,0.58))':eval=frame,$(vo),adelay=12600|12600,apad[a5];
 [mu][a1][a2][w1][w2][w3][w4][a4][a5]amix=inputs=9:duration=first:normalize=0,alimiter=limit=0.9:level=false[a]" \
  -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 256k -ar 48000 -movflags +faststart -t 17 van-reveal-reel.mp4
 echo "wrote van-reveal-reel.mp4"
