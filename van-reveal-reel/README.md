@@ -12,4 +12,9 @@
 
 The blank and Apex images share one template, so they line up pixel for pixel. The COLOR step uses a temporary layer (`assets/color.png`: the Apex colour fields blurred, built by `src/prep_layers.py`); MARK/NAME/MESSAGE wipe in the untouched Apex pixels; from 7.7s the Apex image is shown exactly as supplied. "CONCEPT" tag top-left (y 262). Key text between y 250 and 1520.
 
-VO: drop it in with `VO=assets/vo.mp3 ./src/mix.sh` (music ducks under it). Retime via `T` and `CAPTIONS` at the top of `src/reel.html`.
+**VO (Lyan, ElevenLabs):** five clips in `assets/vo/`, placed by `src/mix_vo.sh`: line 1 at 0.15s, line 2 at 3.0s, "Color. Mark. Name. Message." split into single words landing on each build hit (4.6 / 5.75 / 6.45 / 7.15s), line 4 at 9.0s, line 5 at 12.6s. Music sits under the voice. Retime visuals via `T` and `CAPTIONS` in `src/reel.html`.
+
+```
+node src/render.mjs build/video_only.mp4 30
+./src/mix_vo.sh
+```
