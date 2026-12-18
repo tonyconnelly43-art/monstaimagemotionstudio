@@ -24,7 +24,7 @@ for s in "${SEGS[@]}"; do
     [b]crop=960:720:$cx:0,scale=1080:810:flags=lanczos,unsharp=5:5:0.5[fg];[bg][fg]overlay=0:520" -c:v libx264 -crf 15 -preset medium -pix_fmt yuv420p build/seg$n-v.mp4
   H="$H file 'seg$n-h.mp4'\n"; V="$V file 'seg$n-v.mp4'\n"
 done
-cp build/endcard-h.mp4 build/seg7-h.mp4; cp build/endcard-v.mp4 build/seg7-v.mp4
+cp build/endlogo-h.mp4 build/seg7-h.mp4; cp build/endlogo-v.mp4 build/seg7-v.mp4
 printf "$H file 'seg7-h.mp4'\n" > build/list-h.txt; printf "$V file 'seg7-v.mp4'\n" > build/list-v.txt
 ffmpeg -loglevel error -y -f concat -safe 0 -i build/list-h.txt -c copy build/video-h.mp4
 ffmpeg -loglevel error -y -f concat -safe 0 -i build/list-v.txt -c copy build/video-v.mp4

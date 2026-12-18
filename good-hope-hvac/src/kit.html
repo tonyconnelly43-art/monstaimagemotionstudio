@@ -16,7 +16,7 @@
 const Q = new URLSearchParams(location.search);
 const SCENE = Q.get('scene') || 'intro', FORMAT = Q.get('format') || 'h';
 const W = FORMAT === 'v' ? 1080 : 1920, H = FORMAT === 'v' ? 1920 : 1080, V = FORMAT === 'v';
-const DURATION = { intro: 3.5, mascot: 4.6, restored: 2.8, endcard: 4.6 }[SCENE];
+const DURATION = { intro: 3.5, mascot: 4.6, restored: 2.8, endcard: 4.6, endlogo: 4.6 }[SCENE];
 const PURPLE = '#43328a', GOLD = '#f6a623', TEAL = '#1fa7bf', OUTLINE = '#6c7fbb';
 const cv = document.getElementById('c'); cv.width = W; cv.height = H;
 const ctx = cv.getContext('2d');
@@ -30,6 +30,7 @@ const eBack = x => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 const IMG = {};
+let LAY = null;   // optional layout override: { logoY, feet, angelH, introY, introW }
 const load = (n, f) => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.src = `../assets/${f}`; });
 
 // ---------- background: client sky/cloud art, extended upward with matching sky ----------
@@ -131,7 +132,7 @@ const SPARKS = (() => { const r = rng(7), a = []; for (let i = 0; i < 18; i++) a
 
 // =================== INTRO STING (3.5s) ===================
 function intro(t) {
-  const logoW = V ? 860 : 1060, cx = W / 2, cy = V ? H * 0.47 : H * 0.5;
+  const logoW = (LAY && LAY.introW) || (V ? 860 : 1060), cx = W / 2, cy = (LAY && LAY.introY) || (V ? H * 0.47 : H * 0.5);
   sky(t, eOut(P(t, 0, 3.5)));
   rays(cx, cy, eOut(P(t, 0.35, 0.9)) * lerp(1, 0.75, P(t, 1.6, 1.5)), t);
 
@@ -174,7 +175,6 @@ function angel(cx, by, h, alpha, t) {           // by = feet line
   ctx.restore();
   return { x: cx - w / 2, y: by - h, s };
 }
-let LAY = null;   // optional layout override: { logoY, feet, angelH }
 function mascot(t) {
   intro(Math.min(t, 1.7));                       // reuse the opening up to the landing
   if (t <= 1.7) return;
@@ -269,7 +269,22 @@ function endcard(t) {
   ctx.restore();
 }
 
-function render(t) { ({ intro, mascot, restored, endcard })[SCENE](t); }
+// =================== END CARD, LOGO ONLY: clouds part, logo + phone/site (4.6s) ===================
+function endlogo(t) {
+  LAY = V ? { introY: H * 0.40, introW: 860 } : { introY: H * 0.42, introW: 900 };
+  intro(t);   // clouds part, logo lands, halo ring, shine, sparkles, gentle float
+  const k = P(t, 1.9, 0.45); if (k <= 0) return;
+  const x = W / 2, lh = LAY.introW * IMG.logo.height / IMG.logo.width, y = LAY.introY + lh / 2 + (V ? 85 : 70);
+  ctx.save(); ctx.globalAlpha = cl(k * 3); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const s = lerp(1.25, 1, eBack(k)); ctx.translate(x, y + (1 - eOut(k)) * 30); ctx.scale(s, s);
+  ctx.font = `900 ${V ? 88 : 78}px Montserrat`; ctx.lineWidth = 14; ctx.strokeStyle = '#ffffff';
+  ctx.strokeText('951-745-5670', 0, 0); ctx.fillStyle = PURPLE; ctx.fillText('951-745-5670', 0, 0);
+  ctx.font = `800 ${V ? 48 : 42}px Montserrat`; ctx.letterSpacing = '2px'; const y2 = V ? 80 : 70;
+  ctx.strokeText('CALLGOODHOPE.COM', 0, y2); ctx.fillText('CALLGOODHOPE.COM', 0, y2);
+  ctx.restore();
+}
+
+function render(t) { ({ intro, mascot, restored, endcard, endlogo })[SCENE](t); }
 window.DURATION = DURATION;
 window.ready = Promise.all([load('logo', 'logo-wordmark.png'), load('clouds', 'clouds.png'), load('angel', 'angel-mascot-trim.png'), load('dash', 'dash-last.png'), load('dashG', 'dash-last-green.png'), document.fonts.load('900 40px Montserrat')]);
 </script>
