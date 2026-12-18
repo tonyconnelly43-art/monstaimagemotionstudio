@@ -1,6 +1,6 @@
 """Music bed + sound effects for Heaven HQ (timings match src/assemble.sh) -> build/audio.wav.
 Music: warm C-Am-F-G progression at 100 bpm (pad + plucked arpeggio), light drums join on the dive.
-SFX: dashboard beeps, alarm, leap swish, dive whoosh + wind, landing, wrench clicks, AC spin-up,
+SFX: dashboard beeps, alarm, leap swish, superhero flying sound (assets/superhero-flying.mp3, 8.0–17.2s), landing, wrench clicks, AC spin-up,
 thumbs-up ting, card flip + choir 'ahh', end-card halo shimmer."""
 import wave, numpy as np
 from pathlib import Path
@@ -50,10 +50,13 @@ def whoosh(d, up=True):
 for i, f in enumerate([880, 1175, 988]): add(fx, beep(f, 0.07, 0.12), 3.75 + i * 0.12)            # dashboard UI blips
 for i in range(5): add(fx, beep(784, 0.14) + 0, 4.75 + i * 0.36); add(fx, beep(622, 0.14), 4.93 + i * 0.36)   # alarm
 add(fx, whoosh(0.45), 7.45, 0.3)                                                                   # leap out of chair
-add(fx, whoosh(0.7), 8.75, 0.45)                                                                     # into the dive
-w = tt(8.0); wind = lp(lp(rng.standard_normal(len(w)), 0.02), 0.03) * 3 * (0.4 + 0.6 * np.sin(np.pi * w / 8)) * 1.6
-add(fx, wind, 9.0, 0.25)
-add(fx, whoosh(0.9, False), 12.6, 0.3)                                                              # burst out above the neighborhood
+# into the dive / wind / burst out: the supplied superhero flying sound (assets/superhero-flying.mp3)
+import subprocess
+_raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', str(Path(__file__).resolve().parent.parent / 'assets/superhero-flying.mp3'), '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout
+fly = np.frombuffer(_raw, np.int16).astype(float) / 32768
+fly = fly[:int(9.2 * SR)]; ft = np.arange(len(fly)) / SR
+fly *= np.clip(ft / 0.3, 0, 1) * np.clip((9.2 - ft) / 0.8, 0, 1)
+add(fx, fly / np.abs(fly).max(), 8.0, 0.5)
 for f, at in [(1568, 13.1), (2093, 13.22)]: add(fx, beep(f, 0.6, 0.08) * np.exp(-tt(0.6) * 5), at)
 d = tt(0.5); add(fx, np.sin(2 * np.pi * np.cumsum(60 + 80 * np.exp(-d * 20)) / SR) * np.exp(-d * 9) * 0.6, 16.9)  # landing
 for at in (17.25, 17.55, 17.85, 18.15):                                                              # wrench ratchet
