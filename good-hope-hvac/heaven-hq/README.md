@@ -10,7 +10,7 @@
 | 9.0–17.0s | Dive through the cloud tunnel into the neighborhood | AI clip `clips/4-dive.mp4` (white flash in) |
 | 17.0–22.0s | Fixing the unit, thumbs-up | AI clip `clips/5-fix.mp4` |
 | 22.0–24.8s | Back on the dashboard: red card flips to green "72° ✓ COMFORT RESTORED", halo ping | code: `../src/kit.html?scene=restored` (built on the dashboard clip's last frame; red glow recoloured green in `assets/dash-last-green.png`) |
-| 24.8–29.5s | End card: clouds part, logo, angel rises, phone + website | code: `../src/kit.html?scene=endcard` |
+| 24.8–29.5s | End card: clouds part, logo, phone + website (no angel — he is the star of the clips) | code: `../src/kit.html?scene=endlogo` |
 
 AI clips are 1280x720 24fps, upscaled to 1080p/30fps. Vertical version: each clip in a large frame over a blurred copy of itself; end card is native vertical.
 
@@ -18,7 +18,7 @@ Sound (`src/audio.py`, all synthesized): warm C–Am–F–G music bed at 100 bp
 
 ```
 cd .. && SCENE=restored FORMAT=h node src/render.mjs heaven-hq/build/restored-h.mp4 30
-SCENE=endcard FORMAT=h node src/render.mjs heaven-hq/build/endcard-h.mp4 30
-SCENE=endcard FORMAT=v node src/render.mjs heaven-hq/build/endcard-v.mp4 30
+SCENE=endlogo FORMAT=h node src/render.mjs heaven-hq/build/endlogo-h.mp4 30
+SCENE=endlogo FORMAT=v node src/render.mjs heaven-hq/build/endlogo-v.mp4 30
 cd heaven-hq && ./src/assemble.sh && python3 src/audio.py   # then mux (see git history / previous commands)
 ```
