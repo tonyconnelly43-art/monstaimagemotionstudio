@@ -16,7 +16,7 @@
 const Q = new URLSearchParams(location.search);
 const SCENE = Q.get('scene') || 'intro', FORMAT = Q.get('format') || 'h';
 const W = FORMAT === 'v' ? 1080 : 1920, H = FORMAT === 'v' ? 1920 : 1080, V = FORMAT === 'v';
-const DURATION = { intro: 3.5, mascot: 4.6 }[SCENE];
+const DURATION = { intro: 3.5, mascot: 4.6, restored: 2.8, endcard: 4.6 }[SCENE];
 const PURPLE = '#43328a', GOLD = '#f6a623', TEAL = '#1fa7bf', OUTLINE = '#6c7fbb';
 const cv = document.getElementById('c'); cv.width = W; cv.height = H;
 const ctx = cv.getContext('2d');
@@ -174,6 +174,7 @@ function angel(cx, by, h, alpha, t) {           // by = feet line
   ctx.restore();
   return { x: cx - w / 2, y: by - h, s };
 }
+let LAY = null;   // optional layout override: { logoY, feet, angelH }
 function mascot(t) {
   intro(Math.min(t, 1.7));                       // reuse the opening up to the landing
   if (t <= 1.7) return;
@@ -181,14 +182,14 @@ function mascot(t) {
   const k = eIO(P(t, 1.75, 0.7));
   const logoW0 = V ? 860 : 1060, cx0 = W / 2, cy0 = V ? H * 0.47 : H * 0.5;
   const logoW = logoW0 * lerp(1, V ? 0.88 : 0.8, k);
-  const cx = lerp(cx0, V ? W / 2 : W * 0.37, k), cy = lerp(cy0, V ? H * 0.33 : H * 0.5, k);
+  const cx = lerp(cx0, V ? W / 2 : W * 0.37, k), cy = lerp(cy0, V ? H * ((LAY && LAY.logoY) || 0.33) : H * 0.5, k);
   sky(t, eOut(P(t, 0, 4.6)));
   rays(lerp(cx0, V ? W / 2 : W * 0.5, k), lerp(cy0, V ? H * 0.45 : H * 0.5, k), 0.75, t);
   const float = Math.sin((t - 1.45) * 2.2) * 6;
   logo(cx, cy + float, logoW, 1, P(t, 1.55, 0.9));
   // angel rises from below the frame/cloud line, eases into place, then a slow bob
-  const ak = P(t, 2.05, 0.95), ah = V ? 760 : 700;
-  const ax = V ? W / 2 : W * 0.78, feet = (V ? 1640 : 1010) + lerp(420, 0, eOut(ak)) + Math.sin((t - 3) * 1.8) * 7 * P(t, 2.9, 0.5);
+  const ak = P(t, 2.05, 0.95), ah = (LAY && LAY.angelH) || (V ? 760 : 700);
+  const ax = V ? W / 2 : W * 0.78, feet = ((LAY && LAY.feet) || (V ? 1640 : 1010)) + lerp(420, 0, eOut(ak)) + Math.sin((t - 3) * 1.8) * 7 * P(t, 2.9, 0.5);
   if (ak > 0) {
     const g = angel(ax, feet, ah, cl(ak * 2.2), t);
     // single wrench glint once he has settled, and a soft shimmer on the halo
@@ -204,9 +205,73 @@ function mascot(t) {
   }
 }
 
-function render(t) { ({ intro, mascot })[SCENE](t); }
+// =================== HEAVEN HQ: dashboard "restored" shot (2.8s) ===================
+// Background = last frame of the AI dashboard clip (assets/dash-last.png, 1280x720). The red
+// "AC DOWN · 98°" card (438,219)-(802,499) flips over to a green restored card.
+const CARD = [438, 219, 802, 499];
+function restored(t) {
+  const img = IMG.dash, s0 = Math.max(W / img.width, H / img.height);
+  const z = s0 * (1 + 0.04 * eOut(P(t, 0, 2.8)));                       // slow push-in toward the card
+  const ccx = (CARD[0] + CARD[2]) / 2, ccy = (CARD[1] + CARD[3]) / 2;
+  const ox = W / 2 - lerp(img.width / 2, ccx, 0.35) * z, oy = H / 2 - lerp(img.height / 2, ccy, 0.35) * z;
+  ctx.drawImage(img, ox, oy, img.width * z, img.height * z);
+  const X = v => ox + v * z, Y = v => oy + v * z;
+  const gk = P(t, 0.55, 0.3);               // red alarm glow baked into the frame -> green (pre-recoloured copy)
+  if (gk > 0) { ctx.save(); ctx.globalAlpha = gk; ctx.drawImage(IMG.dashG, ox, oy, img.width * z, img.height * z); ctx.restore(); }
+  const cx = X(ccx), cy = Y(ccy), cw = (CARD[2] - CARD[0]) * z, ch = (CARD[3] - CARD[1]) * z;
+  // flip: 0.35-0.55 red card squeezes shut, 0.55-0.8 green card opens
+  const f1 = P(t, 0.35, 0.2), f2 = P(t, 0.55, 0.25);
+  if (f1 > 0) {
+    ctx.save(); ctx.fillStyle = '#111a24'; ctx.beginPath(); ctx.roundRect(cx - cw / 2 - 6, cy - ch / 2 - 6, cw + 12, ch + 12, 14); ctx.fill(); ctx.restore();   // cover the red card
+    const sx = f2 > 0 ? eBack(f2) : 1 - eIn(f1);
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(Math.max(0.001, sx), 1);
+    if (f2 <= 0) {   // red side closing
+      ctx.fillStyle = '#7a1414'; ctx.strokeStyle = '#ff4040'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 14); ctx.fill(); ctx.stroke();
+    } else {          // green side
+      const glow = 0.6 + 0.4 * Math.sin(t * 6);
+      ctx.shadowColor = `rgba(60,230,120,${0.9 * glow})`; ctx.shadowBlur = 40;
+      const g = ctx.createLinearGradient(0, -ch / 2, 0, ch / 2); g.addColorStop(0, '#0f5a32'); g.addColorStop(1, '#0a3a22');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 14); ctx.fill();
+      ctx.shadowBlur = 0; ctx.strokeStyle = '#3ee07a'; ctx.lineWidth = 5; ctx.stroke();
+      // house icon
+      const hs = ch * 0.17; ctx.fillStyle = '#f2fff6'; ctx.beginPath();
+      ctx.moveTo(0, -ch * 0.36); ctx.lineTo(hs * 1.4, -ch * 0.36 + hs); ctx.lineTo(hs, -ch * 0.36 + hs); ctx.lineTo(hs, -ch * 0.36 + hs * 2.1);
+      ctx.lineTo(-hs, -ch * 0.36 + hs * 2.1); ctx.lineTo(-hs, -ch * 0.36 + hs); ctx.lineTo(-hs * 1.4, -ch * 0.36 + hs); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#0f5a32'; ctx.fillRect(-hs * 0.3, -ch * 0.36 + hs * 1.35, hs * 0.6, hs * 0.75);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${ch * 0.2}px Montserrat`; ctx.fillText('72° ✓', 0, ch * 0.1);
+      ctx.font = `800 ${ch * 0.085}px Montserrat`; ctx.letterSpacing = `${ch * 0.006}px`; ctx.fillStyle = '#9ff5bf'; ctx.fillText('COMFORT RESTORED', 0, ch * 0.33); ctx.letterSpacing = '0px';
+    }
+    ctx.restore();
+  }
+  // halo ping + sparkles when it lands
+  const hk = P(t, 0.75, 0.9);
+  if (hk > 0 && hk < 1) {
+    ctx.save(); ctx.globalAlpha = (1 - hk) * 0.9; ctx.strokeStyle = GOLD; ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 25;
+    ctx.lineWidth = lerp(18, 3, hk); ctx.beginPath(); ctx.ellipse(cx, cy - ch * 0.62, lerp(cw * 0.25, cw * 0.9, eOut(hk)), lerp(cw * 0.07, cw * 0.25, eOut(hk)), 0, 0, 7); ctx.stroke(); ctx.restore();
+  }
+  for (const p of SPARKS) { const k = P(t, p.t0 - 0.5, p.life); if (k <= 0 || k >= 1) continue; sparkle(cx + Math.cos(p.a) * cw * p.d * 1.3, cy + Math.sin(p.a) * ch * p.d * 1.3, p.s * Math.sin(k * Math.PI), Math.sin(k * Math.PI)); }
+  const fl = P(t, 0.55, 0.3); if (fl > 0 && fl < 1) { ctx.fillStyle = `rgba(200,255,220,${0.3 * (1 - fl)})`; ctx.fillRect(0, 0, W, H); }
+  const fi = 1 - P(t, 0, 0.12); if (fi > 0) { ctx.fillStyle = `rgba(255,255,255,${0.6 * fi})`; ctx.fillRect(0, 0, W, H); }
+}
+
+// =================== END CARD: mascot intro + phone/site (4.6s) ===================
+function endcard(t) {
+  if (V) LAY = { logoY: 0.27, feet: 1640, angelH: 680 };
+  mascot(t);
+  const k = P(t, 3.0, 0.45); if (k <= 0) return;
+  const x = V ? W / 2 : W * 0.37, y = V ? H * 0.27 + 275 : H * 0.5 + 300;
+  ctx.save(); ctx.globalAlpha = cl(k * 3); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const yy = y + (1 - eOut(k)) * 30;
+  ctx.font = `900 ${V ? 78 : 70}px Montserrat`; ctx.lineWidth = 12; ctx.strokeStyle = '#ffffff'; ctx.lineJoin = 'round';
+  ctx.strokeText('951-745-5670', x, yy); ctx.fillStyle = PURPLE; ctx.fillText('951-745-5670', x, yy);
+  ctx.font = `800 ${V ? 44 : 40}px Montserrat`; ctx.letterSpacing = '2px'; ctx.strokeText('CALLGOODHOPE.COM', x, yy + (V ? 72 : 64)); ctx.fillText('CALLGOODHOPE.COM', x, yy + (V ? 72 : 64));
+  ctx.restore();
+}
+
+function render(t) { ({ intro, mascot, restored, endcard })[SCENE](t); }
 window.DURATION = DURATION;
-window.ready = Promise.all([load('logo', 'logo-wordmark.png'), load('clouds', 'clouds.png'), load('angel', 'angel-mascot-trim.png'), document.fonts.load('900 40px Montserrat')]);
+window.ready = Promise.all([load('logo', 'logo-wordmark.png'), load('clouds', 'clouds.png'), load('angel', 'angel-mascot-trim.png'), load('dash', 'dash-last.png'), load('dashG', 'dash-last-green.png'), document.fonts.load('900 40px Montserrat')]);
 </script>
 </body>
 </html>
