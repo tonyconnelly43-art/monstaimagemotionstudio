@@ -4,7 +4,7 @@
 
 | Time | Shot | Effects |
 |---|---|---|
-| 0–1.3s | Scoreboard clip as a comic panel | "REC CENTER. 3RD QUARTER. TIED GAME." caption box slides in |
+| 0–1.3s | Scoreboard clip as a full screen | "REC CENTER. 3RD QUARTER. TIED GAME." caption box slides in |
 | 1.3–3.4s | Defensive stance (16:9 clip as a panel) | "NOT IN MY HOUSE." bubble pops |
 | 3.4–5.7s | Guarding close-up (full screen) | "YOU'RE NOT GETTING PAST ME." bubble |
 | 5.7–6.25s | Block clip: the reach | — |

@@ -34,6 +34,7 @@ let HERO; window.ready = Promise.all([document.fonts.load('100px Anton'),
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const eOut = k => 1 - Math.pow(1 - clamp(k), 3);
 const eBack = k => { k = clamp(k); const c = 2.4; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const eIO = k => { k = clamp(k); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
 function rnd(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
 // 16:9 clip shown as a comic panel over a blurred, darkened copy of itself
@@ -47,6 +48,13 @@ function panel(im, push, y = 860) {
   ctx.fillStyle = '#fff'; ctx.fillRect(x - 9, top - 9, pw + 18, ph + 18);
   ctx.drawImage(im, x, top, pw, ph); ctx.restore();
   return { x, top, pw, ph };
+}
+// full-screen cover crop centred on source x = cx (clamped to the clip's edges)
+function cover(im, push, cx) {
+  const s = Math.max(W / im.width, H / im.height) * push;
+  const x = Math.min(0, Math.max(W - im.width * s, W / 2 - cx * s)), y = (H - im.height * s) / 2;
+  ctx.drawImage(im, x, y, im.width * s, im.height * s);
+  return (sx, sy) => [x + sx * s, y + sy * s];
 }
 function full(im, push = 1) {
   const s = Math.max(W / im.width, H / im.height) * push;
@@ -118,6 +126,9 @@ function swat(t) {
   ctx.restore();
 }
 
+// Zo's head x in the defense clip, tracked from her headband per frame and smoothed
+const ZO_HEAD = [483,485,487,489,492,498,505,513,521,530,540,550,560,569,578,585,590,594,596,597,597,595,593,590,587,583,579,574,570,566,562,559,556,555,553,554,557,560,564,571,581,592,604,616,628,641,652,663,672,682,689,694,696,697,698,697,694,690,686,680,675,670,664,660,656];
+
 async function render(t) {
   const shot = SHOTS.find(s => t >= s[1] && t < s[2]) || SHOTS[SHOTS.length - 1];
   const [name, a, b, n] = shot, lt = t - a, fi = Math.floor(lt * FPS + 1e-6);
@@ -127,10 +138,12 @@ async function render(t) {
   ctx.fillStyle = '#000'; ctx.fillRect(-60, -60, W + 120, H + 120);
 
   if (name === 's1') {
-    panel(await frame('s1', fi, n), 1 + lt * 0.03, 880); caption(t);
+    cover(await frame('s1', fi, n), 1 + lt * 0.03, 230 + eIO(Math.min(1, lt / 1.2)) * 800); caption(t);
   } else if (name === 's2') {
-    const p = panel(await frame('s2', fi, n), 1.0 + eOut(lt / 2.1) * 0.05, 900);
-    bubble(['NOT IN', 'MY HOUSE.'], 360, 420, p.x + 300 * p.pw / 1000, p.top + 70, 1.75, t);
+    // camera follows Zo's head, keeping her left of centre so the bubble has room
+    const k = Math.min(1, lt / 2.1), head = ZO_HEAD[Math.min(fi, ZO_HEAD.length - 1)], m = cover(await frame('s2', fi, n), 1.0 + eOut(k) * 0.05, head + 90);
+    const [hx] = m(head, 0);
+    bubble(['NOT IN', 'MY HOUSE.'], 800, 330, hx + 150, 540, 1.75, t);
   } else if (name === 's3') {
     full(await frame('s3', fi, n), 1.0 + lt * 0.02);
     bubble(["YOU'RE NOT", 'GETTING', 'PAST ME.'], 250, 430, 470, 620, 3.72, t, 62);
