@@ -66,16 +66,17 @@ function bubble(lines, cx, cy, tx, ty, t0, t, size = 66) {
   const k = (t - t0) / 0.22; if (k <= 0) return;
   const s = eBack(k);
   ctx.save(); ctx.font = `${size}px Anton`;
-  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 90, h = lines.length * size * 1.08 + 70;
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 130, h = lines.length * size * 1.08 + 70;
   ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
   ctx.lineJoin = 'round';
-  const path = () => {
-    ctx.beginPath(); ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
-    const a = Math.atan2(ty - cy, tx - cx), bx = cx + Math.cos(a) * w * 0.36, by = cy + Math.sin(a) * h * 0.36;
-    ctx.moveTo(bx - Math.sin(a) * 34, by + Math.cos(a) * 34); ctx.lineTo(tx, ty); ctx.lineTo(bx + Math.sin(a) * 34, by - Math.cos(a) * 34);
-  };
-  path(); ctx.lineWidth = 16; ctx.strokeStyle = '#000'; ctx.stroke();
-  path(); ctx.fillStyle = '#fff'; ctx.fill();
+  // tail stops short of the target so it points at the speaker without covering the mouth
+  const a = Math.atan2(ty - cy, tx - cx), bx = cx + Math.cos(a) * w * 0.36, by = cy + Math.sin(a) * h * 0.36;
+  const ex = bx + (tx - bx) * 0.62, ey = by + (ty - by) * 0.62;
+  const ell = () => { ctx.beginPath(); ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2); };
+  const tail = () => { ctx.beginPath(); ctx.moveTo(bx - Math.sin(a) * 34, by + Math.cos(a) * 34); ctx.lineTo(ex, ey); ctx.lineTo(bx + Math.sin(a) * 34, by - Math.cos(a) * 34); ctx.closePath(); };
+  ctx.lineWidth = 16; ctx.strokeStyle = '#000';
+  ell(); ctx.stroke(); tail(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ell(); ctx.fill(); tail(); ctx.fill();   // filled separately: no see-through hole
   ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   lines.forEach((l, i) => ctx.fillText(l, cx, cy + (i - (lines.length - 1) / 2) * size * 1.08 + 4));
   ctx.restore();
