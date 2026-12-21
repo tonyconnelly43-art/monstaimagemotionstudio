@@ -100,6 +100,30 @@ function speedLines(t) {
   ctx.restore(); ctx.globalAlpha = 1;
 }
 
+function drawBall(bx, by, br, rot) {
+  ctx.save(); ctx.translate(bx, by); ctx.rotate(rot);
+  const g = ctx.createRadialGradient(-br * 0.35, -br * 0.35, br * 0.1, 0, 0, br);
+  g.addColorStop(0, '#f08a45'); g.addColorStop(1, '#b4501c');
+  ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.strokeStyle = '#2a1408'; ctx.lineWidth = br * 0.06;
+  ctx.beginPath(); ctx.moveTo(-br, 0); ctx.lineTo(br, 0); ctx.moveTo(0, -br); ctx.lineTo(0, br); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-br * 1.25, 0, br * 0.95, -0.9, 0.9); ctx.stroke();
+  ctx.beginPath(); ctx.arc(br * 1.25, 0, br * 0.95, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(0, 0, br, 0, Math.PI * 2); ctx.lineWidth = br * 0.08; ctx.strokeStyle = '#2a1408'; ctx.stroke();
+  ctx.restore();
+}
+// clean ball laid over the block clip from the moment the generated ball warps (frame 20) until it leaves frame.
+// keyframes in clip pixels (720x1280): frame -> [x, y, r]
+const BALL = [[19, 618, 132, 96], [20, 566, 154, 103], [22, 580, 140, 100], [24, 601, 119, 98], [26, 629, 112, 94], [28, 636, 105, 90],
+  [30, 664, 91, 87], [32, 672, 66, 85], [34, 706, 60, 84], [36, 714, 42, 84], [38, 740, 30, 84], [42, 800, 10, 84]];
+function ballAt(f) {
+  if (f < BALL[0][0] || f > BALL[BALL.length - 1][0]) return null;
+  let i = 0; while (BALL[i + 1] && BALL[i + 1][0] <= f) i++;
+  const A = BALL[i], B = BALL[i + 1] || A, k = B[0] === A[0] ? 0 : (f - A[0]) / (B[0] - A[0]);
+  return [A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k, A[3] + (B[3] - A[3]) * k];
+}
+
 function starburst(cx, cy, r0, r1, n, rot, color) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.beginPath();
   for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r0 : r1 * (0.8 + rnd(i) * 0.35), a = i / (n * 2) * Math.PI * 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -140,22 +164,17 @@ async function render(t) {
     speedLines(lt);
     const s = 1.5 * (1.0 + eOut(lt / 0.9) * 0.06), w = HERO.width * s, h = HERO.height * s;
     const ox = (W - w) / 2 - 40, oy = (H - h) / 2 + 40;
-    // the ball, drawn clean behind her hand (it sits at 556,78 r54 in the cutout's frame)
-    const bx = ox + 556 * s, by = oy + 78 * s, br = 56 * s;
-    ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.85)'; ctx.shadowBlur = 30;
-    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fillStyle = '#d9692a'; ctx.fill(); ctx.restore();
-    ctx.save(); ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.clip();
-    ctx.strokeStyle = '#2a1408'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(bx - br, by); ctx.lineTo(bx + br, by); ctx.moveTo(bx, by - br); ctx.lineTo(bx, by + br); ctx.stroke();
-    ctx.beginPath(); ctx.arc(bx - br * 1.25, by, br * 0.95, -0.9, 0.9); ctx.stroke();
-    ctx.beginPath(); ctx.arc(bx + br * 1.25, by, br * 0.95, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
-    ctx.restore();
-    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.lineWidth = 6; ctx.strokeStyle = '#2a1408'; ctx.stroke();
     ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.85)'; ctx.shadowBlur = 30;
     ctx.drawImage(HERO, ox, oy, w, h); ctx.restore();
+    ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.7)'; ctx.shadowBlur = 24;
+    drawBall(ox + 556 * s, oy + 76 * s, 58 * s, lt * 0.4); ctx.restore();
   } else {   // s4b: the swat, then hold on the last frame
     const fi4 = Math.min(Math.floor((lt + 0.55) * FPS), n - 1);
-    full(await frame('s4', fi4, n), 1.0 + (lt + 0.55) * 0.05);
+    const push = 1.0 + (lt + 0.55) * 0.05, im = await frame('s4', fi4, n);
+    full(im, push);
+    const bb = ballAt(fi4 + 1);
+    if (bb) { const sc = Math.max(W / im.width, H / im.height) * push, ox = (W - im.width * sc) / 2, oy = (H - im.height * sc) / 2;
+      drawBall(ox + bb[0] * sc, oy + bb[1] * sc, bb[2] * sc * 1.04, (fi4 - 19) * 0.22); }
     swat(t);
   }
   ctx.restore();
