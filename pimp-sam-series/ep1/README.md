@@ -11,5 +11,5 @@
 | 13–15.3s | 5-cane (tap at ~14.96s) | — |
 | 15.3–18.3s | title card pop over blurred last frame | — |
 
-Rebuild: `./src/build.sh && ./src/mix.sh` (theme starts 7s into the song; SFX in `src/sfx.py` are noise-free).
+Rebuild: `./src/build.sh && ./src/mix.sh`. Audio: the clips' own voice audio, over `assets/theme-instrumental.mp3` (lyrics removed with UVR-MDX-NET-Inst_HQ_3 via audio-separator) at low level, plus noise-free SFX from `src/sfx.py`.
 To add the VO: add it as another input in `src/mix.sh`, duck the theme under it, and retime the captions in `src/build.sh` to the read.
