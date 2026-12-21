@@ -1,0 +1,170 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Anton; src: url(../assets/fonts/Anton.woff2); }
+html, body { margin: 0; background: #000; }
+canvas { display: block; }
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// "Zo" short, up to the block. Limited-animation style: one mover per shot, comic bubbles,
+// a speed-line hero freeze, impact flash + shake + SWAT! slam.
+const W = 1080, H = 1920, FPS = 30;
+window.DURATION = 9.2;
+const ctx = document.getElementById('c').getContext('2d');
+const PURPLE = '#5b2a9e', DEEP = '#22103f', GOLD = '#ffd23f';
+
+// shot table: [name, start, end, frame folder, frame count]
+const SHOTS = [
+  ['s1', 0.00, 1.30, 41], ['s2', 1.30, 3.40, 65], ['s3', 3.40, 5.70, 71],
+  ['s4a', 5.70, 6.25, 50], ['hero', 6.25, 7.15, 0], ['s4b', 7.15, 9.20, 50],
+];
+const IMPACT = 7.40;   // the swat lands (clip 4 at 0.80s)
+const cache = new Map();
+function img(src) {
+  if (cache.has(src)) return cache.get(src);
+  const p = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = src; });
+  cache.set(src, p); if (cache.size > 12) cache.delete(cache.keys().next().value);
+  return p;
+}
+const frame = (dir, i, n) => img(`../build/f/${dir}/${String(Math.max(1, Math.min(n, i + 1))).padStart(4, '0')}.jpg`);
+let HERO; window.ready = Promise.all([document.fonts.load('100px Anton'),
+  new Promise(r => { HERO = new Image(); HERO.onload = r; HERO.src = '../assets/zo-hero-cutout.png'; })]);
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const eOut = k => 1 - Math.pow(1 - clamp(k), 3);
+const eBack = k => { k = clamp(k); const c = 2.4; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function rnd(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+// 16:9 clip shown as a comic panel over a blurred, darkened copy of itself
+function panel(im, push, y = 860) {
+  ctx.save(); ctx.filter = 'blur(26px) brightness(0.42) saturate(1.2)';
+  const s = H / im.height * 1.05; ctx.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
+  ctx.restore();
+  const pw = 1000 * push, ph = pw * im.height / im.width, x = (W - pw) / 2, top = y - ph / 2;
+  ctx.save(); ctx.translate(W / 2, y); ctx.rotate(-0.012); ctx.translate(-W / 2, -y);
+  ctx.fillStyle = '#000'; ctx.fillRect(x - 16, top - 16, pw + 32, ph + 32);
+  ctx.fillStyle = '#fff'; ctx.fillRect(x - 9, top - 9, pw + 18, ph + 18);
+  ctx.drawImage(im, x, top, pw, ph); ctx.restore();
+  return { x, top, pw, ph };
+}
+function full(im, push = 1) {
+  const s = Math.max(W / im.width, H / im.height) * push;
+  ctx.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
+}
+
+// comic speech bubble: pops with overshoot, tail points at (tx, ty)
+function bubble(lines, cx, cy, tx, ty, t0, t, size = 66) {
+  const k = (t - t0) / 0.22; if (k <= 0) return;
+  const s = eBack(k);
+  ctx.save(); ctx.font = `${size}px Anton`;
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 90, h = lines.length * size * 1.08 + 70;
+  ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+  ctx.lineJoin = 'round';
+  const path = () => {
+    ctx.beginPath(); ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
+    const a = Math.atan2(ty - cy, tx - cx), bx = cx + Math.cos(a) * w * 0.36, by = cy + Math.sin(a) * h * 0.36;
+    ctx.moveTo(bx - Math.sin(a) * 34, by + Math.cos(a) * 34); ctx.lineTo(tx, ty); ctx.lineTo(bx + Math.sin(a) * 34, by - Math.cos(a) * 34);
+  };
+  path(); ctx.lineWidth = 16; ctx.strokeStyle = '#000'; ctx.stroke();
+  path(); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, cx, cy + (i - (lines.length - 1) / 2) * size * 1.08 + 4));
+  ctx.restore();
+}
+
+function caption(t) {
+  const k = eOut((t - 0.12) / 0.3); if (k <= 0) return;
+  const lines = ['REC CENTER.', '3RD QUARTER.', 'TIED GAME.'], x = 60 - (1 - k) * 700, y = 330;
+  ctx.save(); ctx.font = '62px Anton';
+  ctx.fillStyle = '#000'; ctx.fillRect(x - 10, y - 10, 520, 264);
+  ctx.fillStyle = PURPLE; ctx.fillRect(x, y, 500, 244);
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'top';
+  lines.forEach((l, i) => { if (t > 0.3 + i * 0.12) ctx.fillText(l, x + 28, y + 22 + i * 70); });
+  ctx.restore();
+}
+
+// speed-line background for the hero freeze: streaks rush along her reach (bottom-left → top-right)
+function speedLines(t) {
+  const g = ctx.createRadialGradient(W * 0.6, H * 0.25, 50, W * 0.5, H * 0.5, H * 0.9);
+  g.addColorStop(0, '#c9a6ff'); g.addColorStop(0.35, PURPLE); g.addColorStop(1, DEEP);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-1.02);
+  for (let i = 0; i < 90; i++) {
+    const lane = (rnd(i) - 0.5) * 2600, len = 300 + rnd(i + 9) * 900, sp = 2600 + rnd(i + 3) * 2400;
+    const x = ((rnd(i + 5) * 4000 + t * sp) % 4000) - 2000;
+    ctx.globalAlpha = 0.25 + rnd(i + 7) * 0.6;
+    ctx.fillStyle = rnd(i + 11) > 0.75 ? GOLD : '#fff';
+    ctx.fillRect(x, lane, len, 3 + rnd(i + 13) * 9);
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+
+function starburst(cx, cy, r0, r1, n, rot, color) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r0 : r1 * (0.8 + rnd(i) * 0.35), a = i / (n * 2) * Math.PI * 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 10; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.restore();
+}
+
+function swat(t) {
+  const k = (t - IMPACT) / 0.18; if (k <= 0) return;
+  const cx = 330, cy = 380, s = 2.4 - 1.4 * eOut(k) + 0.04 * Math.sin((t - IMPACT) * 9);
+  starburst(cx, cy, 150 * Math.min(1, k), 250 * Math.min(1, k), 14, (t - IMPACT) * 0.3, GOLD);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.16); ctx.scale(s, s);
+  ctx.font = '150px Anton'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 30; ctx.strokeStyle = '#000'; ctx.strokeText('SWAT!', 0, 0);
+  ctx.lineWidth = 12; ctx.strokeStyle = '#fff'; ctx.strokeText('SWAT!', 0, 0);
+  ctx.fillStyle = PURPLE; ctx.fillText('SWAT!', 0, 0);
+  ctx.restore();
+}
+
+async function render(t) {
+  const shot = SHOTS.find(s => t >= s[1] && t < s[2]) || SHOTS[SHOTS.length - 1];
+  const [name, a, b, n] = shot, lt = t - a, fi = Math.floor(lt * FPS + 1e-6);
+  // camera shake on the swat
+  const sh = t > IMPACT && t < IMPACT + 0.35 ? (1 - (t - IMPACT) / 0.35) * 26 : 0;
+  ctx.save(); ctx.translate((rnd(fi * 3.1) - 0.5) * sh * 2, (rnd(fi * 7.7) - 0.5) * sh * 2);
+  ctx.fillStyle = '#000'; ctx.fillRect(-60, -60, W + 120, H + 120);
+
+  if (name === 's1') {
+    panel(await frame('s1', fi, n), 1 + lt * 0.03, 880); caption(t);
+  } else if (name === 's2') {
+    const p = panel(await frame('s2', fi, n), 1.0 + eOut(lt / 2.1) * 0.05, 900);
+    bubble(['NOT IN', 'MY HOUSE.'], 360, 420, p.x + 300 * p.pw / 1000, p.top + 70, 1.75, t);
+  } else if (name === 's3') {
+    full(await frame('s3', fi, n), 1.0 + lt * 0.02);
+    bubble(["YOU'RE NOT", 'GETTING', 'PAST ME.'], 250, 430, 470, 620, 3.72, t, 62);
+  } else if (name === 's4a') {
+    full(await frame('s4', fi, n), 1.0 + lt * 0.05);
+  } else if (name === 'hero') {
+    speedLines(lt);
+    const s = 1.5 * (1.0 + eOut(lt / 0.9) * 0.06), w = HERO.width * s, h = HERO.height * s;
+    const ox = (W - w) / 2 - 40, oy = (H - h) / 2 + 40;
+    // the ball, drawn clean behind her hand (it sits at 556,78 r54 in the cutout's frame)
+    const bx = ox + 556 * s, by = oy + 78 * s, br = 56 * s;
+    ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.85)'; ctx.shadowBlur = 30;
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fillStyle = '#d9692a'; ctx.fill(); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.clip();
+    ctx.strokeStyle = '#2a1408'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(bx - br, by); ctx.lineTo(bx + br, by); ctx.moveTo(bx, by - br); ctx.lineTo(bx, by + br); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx - br * 1.25, by, br * 0.95, -0.9, 0.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx + br * 1.25, by, br * 0.95, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.lineWidth = 6; ctx.strokeStyle = '#2a1408'; ctx.stroke();
+    ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.85)'; ctx.shadowBlur = 30;
+    ctx.drawImage(HERO, ox, oy, w, h); ctx.restore();
+  } else {   // s4b: the swat, then hold on the last frame
+    const fi4 = Math.min(Math.floor((lt + 0.55) * FPS), n - 1);
+    full(await frame('s4', fi4, n), 1.0 + (lt + 0.55) * 0.05);
+    swat(t);
+  }
+  ctx.restore();
+
+  // cut flashes (into and out of the hero freeze) and the impact flash
+  for (const [at, d, m] of [[6.25, 0.12, 0.9], [7.15, 0.1, 0.6], [IMPACT, 0.14, 1.0]]) {
+    if (t >= at && t < at + d) { ctx.fillStyle = `rgba(255,255,255,${m * (1 - (t - at) / d)})`; ctx.fillRect(0, 0, W, H); }
+  }
+  if (t > 8.75) { ctx.fillStyle = `rgba(0,0,0,${clamp((t - 8.75) / 0.45)})`; ctx.fillRect(0, 0, W, H); }
+}
+window.render = render;
+</script></body></html>
