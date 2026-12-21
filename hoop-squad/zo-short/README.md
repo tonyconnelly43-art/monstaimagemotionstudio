@@ -13,4 +13,4 @@
 
 Block clip is used only up to 1.65s (after ~1.75s the generator changes her jersey lettering).
 Rebuild: extract frames (see `src/make.sh` notes in chat history: `build/f/s1..s4` at 30fps), then `./src/make.sh`.
-The hero cutout `assets/zo-hero-cutout.png` was made with rembg (isnet-anime) and hand-cleaned. The basketball is redrawn in code in the hero freeze and over the block clip from its frame 19 on (the generated ball had her hand melted into it), following a hand-tracked path (`BALL` in `src/short.html`).
+The hero cutout `assets/zo-hero-cutout.png` was made with rembg (isnet-anime) and hand-cleaned; the ball in it is the original video pixels (a circle cut from the same frame). The ball is never redrawn or altered.
