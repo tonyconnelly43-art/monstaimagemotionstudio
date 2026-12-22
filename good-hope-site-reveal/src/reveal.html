@@ -90,17 +90,24 @@ async function render(t) {
     const life = P(t, T.built, 0.5);
     bg(t, life);
     const push = 1 + t * 0.02;
-    browser(W / 2, 1070, push * 0.92, '', (x, y) => {
+    // the old site: broken page (missing images, error bar), glitching slightly
+    const jit = Math.floor(t * 12) % 7 === 0 ? 6 : 0;
+    browser(W / 2 + jit, 1070, push * 0.92, '', (x, y) => {
       ctx.fillStyle = '#f2f2f2'; ctx.fillRect(x, y, BW, BH);
-      ctx.fillStyle = '#d9d9d9'; ctx.fillRect(x + 60, y + 50, 380, 40); ctx.fillRect(x + 60, y + 130, BW - 120, 200);
-      for (let i = 0; i < 3; i++) ctx.fillRect(x + 60 + i * 300, y + 370, 260, 150);
-      const blink = Math.floor(t * 2) % 2 === 0; if (blink) { ctx.fillStyle = '#999'; ctx.fillRect(x + 360, y - BAR + 18, 3, 22); }
+      ctx.fillStyle = '#c62828'; ctx.fillRect(x, y, BW, 64);
+      ctx.fillStyle = '#fff'; ctx.font = '700 28px "Montserrat"'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('⚠  This page isn\'t working', x + 30, y + 33);
+      const broken = (bx, by, bw, bh) => { ctx.strokeStyle = '#bbb'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.strokeRect(bx, by, bw, bh); ctx.setLineDash([]);
+        ctx.strokeStyle = '#aaa'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx + bw / 2 - 22, by + bh / 2 - 22); ctx.lineTo(bx + bw / 2 + 22, by + bh / 2 + 22); ctx.moveTo(bx + bw / 2 + 22, by + bh / 2 - 22); ctx.lineTo(bx + bw / 2 - 22, by + bh / 2 + 22); ctx.stroke(); };
+      ctx.fillStyle = '#d9d9d9'; ctx.fillRect(x + 60, y + 100, 340, 34);
+      broken(x + 60, y + 160, BW - 120, 190);
+      for (let i = 0; i < 3; i++) broken(x + 60 + i * 300, y + 385, 260, 160);
     });
     const out = 1 - P(t, T.built - 0.15, 0.15);
-    slam('GOOD HOPE', W / 2, 360, 0.1, t, { size: 120, alpha: out });
-    slam("DIDN'T HAVE A", W / 2, 500, 0.45, t, { size: 120, alpha: out });
-    slam('REAL WEBSITE.', W / 2, 650, 0.8, t, { size: 140, color: RED, glow: 25, glowColor: RED, alpha: out });
-    slam('SO WE BUILT ONE.', W / 2, 520, T.built, t, { size: 150, color: GOLD, glow: 30 });
+    slam("GOOD HOPE'S", W / 2, 360, 0.1, t, { size: 120, alpha: out });
+    slam('OLD SITE', W / 2, 500, 0.45, t, { size: 120, alpha: out });
+    slam('WAS BROKEN.', W / 2, 650, 0.8, t, { size: 140, color: RED, glow: 25, glowColor: RED, alpha: out });
+    slam('SO WE REBUILT IT', W / 2, 440, T.built, t, { size: 120, color: GOLD, glow: 30 });
+    slam('FROM THE GROUND UP.', W / 2, 585, T.built + 0.25, t, { size: 104, color: '#fff' });
     const fk = P(t, T.reveal - 0.12, 0.12); if (fk > 0) { ctx.fillStyle = `rgba(255,255,255,${fk})`; ctx.fillRect(0, 0, W, H); }
   } else if (t < T.speed) {
     // REVEAL: the real site, section by section
