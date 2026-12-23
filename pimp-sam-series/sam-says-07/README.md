@@ -10,5 +10,5 @@ Vertical 1080x1920, 15s: `sam-says-07.mp4`.
 | 9.6-11.9s | Cane tap | Ep 1 cane clip |
 | 11.9-15s | Show logo + "FOLLOW FOR MORE SAM SAYS" | title-card-v3.png |
 
-The B-word is muted in Sam's audio (clip 1, 1.29-1.65s) and covered by a synthesized cash register "cha-ching" at 2.92s.
+The B-word is muted in Sam's audio (clip 1, 1.29-1.65s) and covered by the cash register sound (../assets/cash-register.mp3) at 2.87s. Use that file for every bleeped B-word.
 Rebuild: `./src/build.sh && ./src/mix.sh`.

@@ -70,3 +70,7 @@ Pick one voice and save its ID so every episode matches.
 **Close-up (3s):** Close-up. He stares straight into the camera with a dead-serious face, holds it for a beat, then slowly raises his eyebrows as if to say "you heard me," and puts the cigar back in his mouth. Static camera.
 
 Note: "ass" is fine organically on IG/TikTok/YouTube, but can limit reach on Facebook ads and YouTube ad revenue. Optional clean cut: a cane "tap" over the word with "A$$" on screen.
+
+## House rule: the B-word
+
+Every time Sam says "the B" (the B-word), mute the word in his audio and drop in `assets/cash-register.mp3` so its peak lands on the word. Caption it as "B****".
