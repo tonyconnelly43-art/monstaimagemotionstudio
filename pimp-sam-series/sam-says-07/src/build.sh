@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sam Says #7 "never listen" — vertical 1080x1920 @30fps.
 # Open: Ep 1 neon sign + "SAM SAYS…" | the line: new medium (vertical, full screen) + close-up
-# (16:9, shown as a 608x720 crop over a blurred copy) | Ep 1 cane tap | logo + follow outro.
+# (16:9, shown as a 608x720 crop over a blurred copy) | logo + follow outro.
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build; rm -f build/cap_*.txt
@@ -20,14 +20,11 @@ ffmpeg -loglevel error -y -t 4.0 -i clips/1-medium.mp4 -filter_complex \
 # 3. the punchline: vertical medium shot, full screen
 ffmpeg -loglevel error -y -t 4.0 -i clips/2-closeup.mp4 -filter_complex \
  "[0:v]fps=30,scale=1080:1920:flags=lanczos,unsharp=5:5:0.5,$(cap 'AT LEAST…' 1.5 2.6 1380 100),$(cap "I THINK THAT'S" 2.6 4.0 1320 92),$(cap 'WHAT SHE SAID.' 2.6 4.0 1430 104 0xf6c445),setsar=1[v]" -map "[v]" $enc build/s3.mp4
-# 4. cane tap (from Ep 1)
-ffmpeg -loglevel error -y -t 2.3 -i clips/3-cane.mp4 -filter_complex \
- "[0:v]fps=30,split[a][b];[a]$BG[bg];[b]crop=608:720:170:0,scale=1080:1280:flags=lanczos,unsharp=5:5:0.6[fg];[bg][fg]overlay=0:300,setsar=1[v]" -map "[v]" $enc build/s4.mp4
-# 5. outro: show logo pops in over the blurred last cane frame + follow line
-ffmpeg -loglevel error -y -sseof -0.1 -i build/s4.mp4 -frames:v 1 build/last.png
+# 5. outro: show logo pops in over the blurred last frame of the punchline + follow line
+ffmpeg -loglevel error -y -sseof -0.1 -i build/s3.mp4 -frames:v 1 build/last.png
 ffmpeg -loglevel error -y -loop 1 -t 3.0 -i build/last.png -loop 1 -t 3.0 -i assets/title-card-v3.png -filter_complex \
  "[0:v]fps=30,boxblur=30:3,eq=brightness=-0.25[bg];[1:v]fps=30,format=rgba,scale=w='960*min(1.06,if(lt(t,0.25),t/0.25*1.06,1.06-0.06*min(1,(t-0.25)/0.15)))':h=-1:eval=frame[lg];[bg][lg]overlay=(W-w)/2:(H-h)/2-170:format=auto,$(cap 'FOLLOW FOR MORE' 0.5 3.0 1290 80),$(cap 'SAM SAYS' 0.65 3.0 1390 120 0xf6c445),fade=t=out:st=2.5:d=0.5,setsar=1[v]" -map "[v]" $enc build/s5.mp4
 
-printf "file 's1.mp4'\nfile 's2.mp4'\nfile 's3.mp4'\nfile 's4.mp4'\nfile 's5.mp4'\n" > build/list.txt
+printf "file 's1.mp4'\nfile 's2.mp4'\nfile 's3.mp4'\nfile 's5.mp4'\n" > build/list.txt
 ffmpeg -loglevel error -y -f concat -safe 0 -i build/list.txt -c copy build/video.mp4
 echo "video built: $(ffprobe -v error -show_entries format=duration -of csv=p=0 build/video.mp4)s"
