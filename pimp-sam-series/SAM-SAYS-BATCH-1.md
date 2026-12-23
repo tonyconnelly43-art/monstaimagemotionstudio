@@ -1,6 +1,6 @@
-# Sam Says: batch 1 (3 episodes)
+# Sam Says: batch 1 (4 episodes)
 
-Lines picked from `SCRIPTS.md`: #1 cars, #3 hats, #8 walking.
+Lines: #1 cars, #3 hats, #8 walking (from `SCRIPTS.md`), plus Tony's "get off yo ass."
 
 ## Format (12–15s, vertical)
 
@@ -58,3 +58,15 @@ Pick one voice and save its ID so every episode matches.
 - **Voice Library search:** "deep smooth southern male", "older raspy storyteller", "laid-back narrator".
 - **Voice Design description:** "Older African American man, deep, smooth and slightly raspy voice, slow laid-back Southern drawl, warm and confident, a little playful, like a cool uncle telling you how life works. Clean studio recording, close mic."
 - Generate each numbered line as its own clip; the pauses carry the jokes.
+
+## Episode 4: On getting up (Tony's line)
+
+**Voice:**
+1. "The only way to get on yo feet…" *(pause)*
+2. "…is to get off yo ass."
+
+**Medium (5s):** He leans forward in the throne chair toward the camera like he's about to share real wisdom, mouth moving naturally as he talks, tapping his cane on the floor once for emphasis. Serious, fatherly look. Static camera, very slow push-in.
+
+**Close-up (3s):** Close-up. He stares straight into the camera with a dead-serious face, holds it for a beat, then slowly raises his eyebrows as if to say "you heard me," and puts the cigar back in his mouth. Static camera.
+
+Note: "ass" is fine organically on IG/TikTok/YouTube, but can limit reach on Facebook ads and YouTube ad revenue. Optional clean cut: a cane "tap" over the word with "A$$" on screen.
