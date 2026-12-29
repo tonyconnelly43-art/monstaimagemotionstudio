@@ -38,7 +38,8 @@ hit 05-IMG_6865b 110.1
 hit 03-IMG_6867b 144.0
 hit 06-IMG_6865c 116.5
 hit 06-IMG_6865c 39.4
-slow 01-IMG_6866 136.7 "$(cap "DAD'S BEST" 0.1 3.16 300 120 0xf6c445)"
+# dad's best (Tony's pick, 280 yards): 10 beats at 0.6x, impact at 1.67s, then the ball flight
+seg 07-dads-best 5.8 2.5 0.6 10 "$(cap "DAD'S BEST" 0.1 3.95 300 120 0xf6c445),$(cap '280 YARDS' 1.75 3.95 1480 150 0xf6c445)"
 # outro: last swing, then the title card over it
 seg 01-IMG_6866 $(python3 -c "print(122.1-1.2)") 3.4 1 8 "$(cap 'FATHER & SON' 0.9 3.2 1480 130 0xf6c445),$(cap 'SIMULATOR DAY' 1.1 3.2 1630 96),fade=t=out:st=2.7:d=0.45"
 ffmpeg -loglevel error -y -f concat -safe 0 -i $list -c copy build/video.mp4
